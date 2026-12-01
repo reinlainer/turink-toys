@@ -9,6 +9,10 @@ command and an agent all reach identical code, and the executable describes its
 own capabilities so an agent can discover and call them without external
 documentation.
 
+The repository also holds a separate Android app under [`android/`](android/),
+described in [Android app](#android-app). The two share the name and the
+repository, not code.
+
 ## Install
 
 ```bash
@@ -448,6 +452,53 @@ output, the help text and the window's input form all read from the manifest,
 so no other file changes.
 
 Requires macOS and Node.js 20 or later.
+
+## Android app
+
+`android/` is a Kotlin and Jetpack Compose app for Android 10 or later,
+package `com.turink.toys`. It is a shell that hosts small tools, each of which
+runs on its own:
+
+| Tool | What it does |
+|:---|:---|
+| DirectBridge | Shares the phone's mobile data with a Mac or iPad without root, through a Wi-Fi Direct group and an HTTP and SOCKS5 proxy on port 8282 inside the phone. On the Mac, the desktop app's proxy tunnel is the matching client |
+| NeuroReson | Plays binaural beats through headphones for rest and focus, with presets, a timer and media controls. It is a wellness tool, not a medical device |
+
+The home screen lists the tools with their state and a primary action, and a
+strip at the top shows whatever is running. Each tool also gets its own
+notification and app shortcuts, both calling the same actions. The interface
+is in Korean and English and follows the system's per-app language setting.
+
+### Building
+
+Requires JDK 17 and the Android SDK (set `sdk.dir` in `android/local.properties`
+or `ANDROID_HOME`).
+
+```bash
+cd android
+./gradlew testDebugUnitTest      # unit tests for the shell and every tool
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+| Module | Contents |
+|:---|:---|
+| `android/core` | The tool contract, shell colours and motion, shared components, the open-tool intent and notification helpers |
+| `android/app` | The shell: home, settings, about, app shortcuts and the tool list |
+| `android/tools/directbridge` | DirectBridge: the sharing service, proxy, screens, notification |
+| `android/tools/neuroreson` | NeuroReson: the playback service, tone synthesis, screens, media notification |
+
+Adding a tool means a new module under `android/tools/` that implements
+`Tool` from `core` (name, colour, status line, quick actions, a screen and
+optional settings) and one line in `android/app/.../Tools.kt`. The home screen,
+settings and shortcuts pick it up from there.
+
+### Releasing
+
+The Android app is versioned on its own, in `android/app/build.gradle.kts`,
+and marked with `android-v*` tags. Those tags do not match the `v*` pattern of
+the macOS release workflow. Signing keys and their passwords never go into the
+repository; `*.jks`, `*.keystore` and `keystore.properties` are ignored.
 
 ## License
 

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Turink Toys</string>
+    <string name="source_url" translatable="false">https://github.com/reinlainer/turink-toys</string>
+    <string name="license_name" translatable="false">MIT</string>
+
+    <string name="settings">설정</string>
+    <string name="more">더 보기</string>
+
+    <!-- 홈 -->
+    <string name="home_title">도구</string>
+    <string name="home_subtitle_idle">실행 중인 도구가 없어요</string>
+    <plurals name="home_subtitle_running">
+        <item quantity="other">%1$d개 도구가 실행 중이에요</item>
+    </plurals>
+    <string name="section_all_tools">모든 도구</string>
+    <string name="section_quick_start">바로 시작</string>
+    <string name="state_idle">대기</string>
+    <string name="state_starting">시작 중</string>
+    <string name="state_running">실행 중</string>
+    <string name="state_paused">일시정지</string>
+    <string name="state_error">문제 있음</string>
+
+
+    <!-- 설정 -->
+    <string name="settings_group_display">화면</string>
+    <string name="settings_theme">테마</string>
+    <string name="theme_system">시스템</string>
+    <string name="theme_light">밝게</string>
+    <string name="theme_dark">어둡게</string>
+    <string name="settings_language">언어</string>
+    <string name="settings_group_home">홈</string>
+    <string name="settings_running_first">실행 중인 도구를 위로</string>
+    <string name="settings_running_first_desc">도구 목록에서 실행 중인 도구를 앞에 놓아요</string>
+    <string name="settings_order">도구 순서와 표시</string>
+    <string name="order_note">순서를 바꾸고 홈에서 보일 도구를 고를 수 있어요. 숨겨도 도구는 그대로 쓸 수 있어요.</string>
+    <string name="order_move_up">위로 이동</string>
+    <string name="order_move_down">아래로 이동</string>
+    <string name="settings_group_tools">도구</string>
+    <string name="tool_settings_title">%1$s 설정</string>
+    <string name="settings_group_notifications">알림</string>
+    <string name="settings_notifications">알림 설정</string>
+    <string name="settings_notifications_desc">도구별 알림을 켜고 끌 수 있어요</string>
+    <string name="settings_group_about">정보</string>
+    <string name="settings_about">Turink Toys 정보</string>
+
+    <!-- 정보 -->
+    <string name="about_title">정보</string>
+    <string name="about_version">버전 %1$s</string>
+    <string name="about_description">직접 쓰려고 만든 작은 도구를 한곳에 모은 도구함이에요. 도구는 저마다 따로 실행되고, 홈에서 한눈에 보고 바로 켤 수 있어요.</string>
+    <string name="about_tools">도구</string>
+    <string name="about_links">링크와 라이선스</string>
+    <string name="about_source">소스 코드</string>
+    <string name="about_license">라이선스</string>
+    <string name="link_open_failed">링크를 열 수 없어요</string>
+
+    <!-- 앱 바로가기 -->
+    <string name="shortcut_open">%1$s 열기</string>
+</resources>
