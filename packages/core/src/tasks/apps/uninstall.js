@@ -5,10 +5,12 @@ const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const { fail } = require('../../kernel/errors');
 const { assertUnderHome, assertAppBundle } = require('../../kernel/paths');
-const { moveToTrash, inProtectedData, PROTECTED_REASON } = require('../../kernel/trash');
+const { inProtectedData } = require('../../kernel/trash');
 const { formatBytes } = require('../../kernel/format');
 const { row } = require('../../kernel/present');
 const { listApps, findLeftovers, removalFacts, sizeOf } = require('./bundles');
+const { needsFullDiskAccess, trashPlanned } = require('./removal');
+const leftovers = require('./leftovers');
 
 // A caller may name an application the way it knows it: the path apps.list
 // reported, the bundle identifier, or the name shown in Finder.
@@ -77,7 +79,7 @@ register(
     title: 'Remove applications',
     summary: 'Move applications and the files they left in the Library to the Trash',
     whenToUse:
-      'Removing an application completely. The plan lists the application and every settings, cache and data folder found under its bundle identifier or under the identifier of a helper or extension shipped inside it, plus the data groups its signature declares, each with the basis for including it. A data group another installed app from the same vendor also declares is listed under kept and left in place. Items macOS protects from other apps are marked protected and may stay behind unless Turink Toys has Full Disk Access; sizes it could not read are marked sizeUnknown. An app with a cloud storage account still connected is refused until the account is disconnected in the app. Everything goes to the Trash and apps.restore puts it back.',
+      'Removing an application completely. The plan lists the application and every settings, cache and data folder found under its bundle identifier or under the identifier of a helper or extension shipped inside it, plus the data groups its signature declares, each with the basis for including it. A data group another installed app from the same vendor also declares is listed under kept and left in place. Items macOS protects from other apps are marked protected and can only be moved with Full Disk Access (for Turink Toys in the window, for the terminal app on the command line); the plan says needsFullDiskAccess when such items are present and that access is missing, so it can be granted before confirming. Data folders that still could not be moved once the app was removed are kept on a pending list (apps.list reports it as leftovers) and apps.cleanup finishes them later. Sizes it could not read are marked sizeUnknown. An app with a cloud storage account still connected is refused until the account is disconnected in the app. Everything goes to the Trash and apps.restore puts it back.',
     risk: 'destroy',
     cost: 'proportional',
     idempotent: false,
@@ -145,6 +147,7 @@ register(
           app: app.name,
           kind: 'app',
           basis: 'bundle',
+          ...(app.bundleId ? { bundleId: app.bundleId } : {}),
           path: app.path,
           bytes: size.bytes,
           ...(size.complete ? {} : { sizeUnknown: true }),
@@ -173,6 +176,7 @@ register(
         kept,
         bytes,
         sizeUnknown,
+        needsFullDiskAccess: needsFullDiskAccess(items),
         summary: `${chosen.map((app) => app.name).join(', ')} and ${data} related item(s), ${total}`,
       };
     },
@@ -191,43 +195,24 @@ register(
         notes: [
           result && result.restorable ? t('result.restorable', 'Moved to the Trash and can be restored.') : null,
           ...((result && result.failed) || []).map((item) => `${t('result.notMoved', 'Not moved')}: ${item.path}`),
+          ((result && result.pending) || []).length > 0
+            ? t('result.pendingCleanup', 'The data folders not moved are kept on the pending list. Run apps.cleanup to finish once Full Disk Access is allowed (for the terminal app on the command line).')
+            : null,
         ],
       };
     },
 
     async execute(run, input, plan) {
-      const trashed = [];
-      const failed = [];
-      const removedApps = [];
-      const skippedApps = new Set();
-      let freed = 0;
-      let refusedProtected = false;
+      const { trashed, failed, removedApps, freed } = await trashPlanned(run, plan.items);
 
-      for (const [index, item] of plan.items.entries()) {
-        run.progress(index + 1, plan.items.length, item.path, 'path');
-        if (skippedApps.has(item.app)) continue;
-
-        // Once macOS has refused one app's data, the rest of the protected
-        // folders would only raise the same prompt and fail, so they are
-        // reported without being tried.
-        if (refusedProtected && inProtectedData(item.path)) {
-          failed.push({ path: item.path, reason: PROTECTED_REASON, protected: true });
-          run.warn('REMOVE_FAILED', { path: item.path, reason: PROTECTED_REASON });
-          continue;
-        }
-
-        const outcome = await moveToTrash(item.path);
-        if (outcome.ok) {
-          trashed.push({ app: item.app, kind: item.kind, from: item.path, trashName: outcome.trashName, bytes: item.bytes });
-          freed += item.bytes;
-          if (item.kind === 'app') removedApps.push(item.app);
-        } else {
-          failed.push({ path: item.path, reason: outcome.reason, protected: outcome.protected === true });
-          run.warn('REMOVE_FAILED', { path: item.path, reason: outcome.reason, detail: outcome.detail });
-          if (outcome.protected) refusedProtected = true;
-          if (item.kind === 'app') skippedApps.add(item.app);
-        }
-      }
+      // Data left behind by an app that did go to the Trash is what makes a
+      // removal unfinished. It is kept so apps.cleanup can finish it later.
+      const bundleIds = new Map(plan.items.filter((item) => item.kind === 'app').map((item) => [item.app, item.bundleId]));
+      const since = new Date().toISOString();
+      const left = failed
+        .filter((item) => item.kind === 'data' && removedApps.includes(item.app))
+        .map((item) => ({ app: item.app, bundleId: bundleIds.get(item.app) || null, path: item.path, run: run.id, since }));
+      leftovers.remember(left);
 
       return {
         apps: removedApps,
@@ -235,6 +220,7 @@ register(
         freedReadable: formatBytes(freed),
         trashed,
         failed,
+        pending: left.map((item) => item.path),
         partial: failed.length > 0,
         restorable: trashed.length > 0,
       };

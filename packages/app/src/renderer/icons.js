@@ -24,6 +24,7 @@
     zip: '<path d="M5.5 2.5h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z"/><path d="M10 2.5v2M10 6v2M10 9.5v2"/><rect x="8.5" y="12.5" width="3" height="2.5" rx=".5"/>',
     check: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',
     alert: '<path d="M10 3l7.5 13.5h-15z"/><path d="M10 8.5v3.5M10 14.2v.3"/>',
+    refresh: '<path d="M16 10a6 6 0 1 1-1.76-4.24"/><path d="M16 3.5v3.5h-3.5"/>',
     undo: '<path d="M7.5 5L4 8.5 7.5 12"/><path d="M4 8.5h7.5a4.5 4.5 0 0 1 0 9H9"/>',
     search: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.5 12.5l4 4"/>',
     terminal: '<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M6 8l2.5 2L6 12M10.5 12.5H14"/>',

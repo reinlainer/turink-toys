@@ -54,7 +54,8 @@ application in place.
 | `power.keep-awake` | Suppress idle sleep for a set number of minutes |
 | `apps.list` | List installed applications that can be removed |
 | `apps.uninstall` | Move an application and the files it left in the Library to the Trash |
-| `apps.restore` | Return applications a previous removal moved to the Trash |
+| `apps.cleanup` | Finish removals: move the data folders a removal could not move to the Trash |
+| `apps.restore` | Return applications and data a previous removal or cleanup moved to the Trash |
 | `images.list` | List the subfolders, photos, videos and PDFs in a folder |
 | `images.count` | Count the photos, videos and PDFs inside folders, and pick a few to preview |
 | `images.selected` | List the items picked in the viewer |
@@ -191,6 +192,17 @@ account is disconnected in the application first, so its synced folder is not
 left behind. Finder asks for an administrator password itself when the bundle
 belongs to another user.
 
+macOS lets only a process with Full Disk Access move another app's data in
+`~/Library/Containers` and `~/Library/Group Containers`: Turink Toys in the
+window, the terminal app on the command line. When a plan holds such folders
+and that access is missing, the plan says `needsFullDiskAccess` and the window
+offers to open the setting before anything moves. Data folders that still stay
+behind once their application is gone are kept on a pending list, which
+`apps.list` reports as `leftovers` and the window shows above the list;
+`apps.cleanup` finishes them. A folder moved by hand, or one whose application
+is installed again, drops off the list. Builds are signed ad hoc, so macOS may
+need Full Disk Access granted again after an update.
+
 Items under the home directory move into the Trash with `/usr/bin/trash` and
 back out by their exact path. Applications move through Finder, which raises
 the administrator prompt for a bundle another user owns; macOS asks once to
@@ -246,7 +258,7 @@ The window has one screen per area rather than one per task:
 |:---|:---|
 | Archive | Drop files to compress them; drop zip files to extract or check them. Checking runs `archive.inspect` and `archive.verify` together |
 | Disk Cleanup | `disk.targets` and `disk.report` as one sized list, `disk.clean` on the selection, and `disk.restore` from the list of recent cleanups |
-| Applications | `apps.list` with icons and search, `apps.uninstall` on the selection, and `apps.restore` from the list of recent removals |
+| Applications | `apps.list` with icons and search, `apps.uninstall` on the selection, `apps.cleanup` for unfinished removals, and `apps.restore` from the list of recent removals |
 | Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. The lid setting runs under the macOS administrator prompt |
 | Images | `images.list` as subfolders and thumbnails beside a large preview, sorted by name, date or kind; `images.count` fills each folder tile with photos from inside it and a count that includes its subfolders; `images.select` and `images.selected` for the items gathered across folders, shown in a strip under the path; `images.copy` and `images.move` to send them on, `images.trash` and `images.restore` behind ⌘⌫ and Undo; `images.default-app` and `images.set-default-app` behind View Options |
 | More | Small tools as cards, currently `mouse.status` and `mouse.reverse` as one switch. A tool moves to a screen of its own once it grows |

@@ -23,6 +23,7 @@ const VERSION = require('../package.json').version;
 
 const { registry, execute, journal, i18n, settings, present } = core;
 const { validateInput } = require('@turink/core/src/kernel/manifest');
+const { hasFullDiskAccess } = require('@turink/core/src/kernel/access');
 const { execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const execFileAsync = require('util').promisify(execFile);
@@ -565,7 +566,12 @@ ipcMain.handle('shell:external', (event, url) => {
 const SETTINGS_PANES = {
   display: 'x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension',
   accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+  fullDisk: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
 };
+
+// Asked of the window's own process, which is the one macOS checks when the
+// app moves another app's data, so the answer matches what a removal will meet.
+ipcMain.handle('access:fullDisk', () => hasFullDiskAccess());
 
 ipcMain.handle('shell:settings', (event, pane) => {
   if (Object.hasOwn(SETTINGS_PANES, pane)) shell.openExternal(SETTINGS_PANES[pane]);
@@ -594,7 +600,7 @@ ipcMain.handle('login:set', (event, enabled) => setLoginItem(Boolean(enabled)));
 ipcMain.handle('runs:list', () => journal.list({ limit: 30 }));
 
 // The task that undoes each undoable one.
-const UNDO_TASK = { 'disk.clean': 'disk.restore', 'apps.uninstall': 'apps.restore' };
+const UNDO_TASK = { 'disk.clean': 'disk.restore', 'apps.uninstall': 'apps.restore', 'apps.cleanup': 'apps.restore' };
 
 function runResult(runId) {
   const end = (journal.read(runId) || []).find((e) => e.event === 'run.end');

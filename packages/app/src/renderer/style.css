@@ -277,6 +277,9 @@ h1, h2, h3, p { margin: 0; }
   flex: none;
 }
 .icon-button:hover { background: var(--hover); color: var(--ink); }
+/* One unhurried turn a second, matching SPIN_MS in the apps screen. */
+.icon-button.busy .icon { animation: spin 1s ease-in-out infinite; }
+.list-toolbar .toolbar-end { display: flex; align-items: center; gap: 6px; }
 
 button:focus-visible,
 input:focus-visible,
@@ -438,6 +441,42 @@ label.row.disabled:hover { background: none; }
 }
 .bar-summary { font-weight: 600; white-space: nowrap; }
 .sticky-bar .check { flex: 1; min-width: 0; }
+
+/* data folders an app removal could not move yet */
+
+.pending-card h2 { margin-bottom: 4px; }
+.pending-note { color: var(--ink-2); font-size: 12px; line-height: 1.5; margin-bottom: 6px; }
+.pending-card .row { padding: 10px 4px; align-items: flex-start; }
+.pending-card .row .button { margin-top: 2px; }
+.pending-paths { white-space: pre-line; word-break: break-all; }
+.pending-access {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+
+/* the access notice inside a removal confirmation */
+
+.access-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--ink);
+  line-height: 1.5;
+}
+.access-box.granted { background: var(--accent-soft); }
+.access-title { font-weight: 600; color: var(--warn); margin-bottom: 4px; }
+.access-text { font-size: 12.5px; margin-bottom: 8px; }
+.access-box.granted .access-text { margin-bottom: 0; }
+.access-hint { font-size: 11.5px; color: var(--ink-3); margin-top: 8px; }
 
 /* recent cleanups or removals */
 
