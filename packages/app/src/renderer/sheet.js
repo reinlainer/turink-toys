@@ -23,7 +23,7 @@
         }
         if (options.body) extra.appendChild(options.body);
 
-        cancel.textContent = strings().cancel;
+        cancel.textContent = options.cancel || strings().cancel;
         accept.textContent = options.accept || strings().proceed;
         // Destructive confirmations get the warning colour; everything else
         // keeps the ordinary primary button.

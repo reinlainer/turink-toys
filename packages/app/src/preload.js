@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('turink', {
   setLoginItem: (enabled) => ipcRenderer.invoke('login:set', enabled),
   openExternal: (url) => ipcRenderer.invoke('shell:external', url),
   openSettings: (pane) => ipcRenderer.invoke('shell:settings', pane),
+  fullDiskAccess: () => ipcRenderer.invoke('access:fullDisk'),
 
   // Images screen and viewer window.
   imagesInitial: () => ipcRenderer.invoke('images:initial'),

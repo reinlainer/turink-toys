@@ -81,8 +81,9 @@ async function runTask(taskId, rawInput, options = {}) {
 }
 
 // `kept` lists what the plan considered and leaves in place, each with the
-// reason, and `sizeUnknown` says `bytes` is a lower bound because part of what
-// the plan touches could not be read.
+// reason, `sizeUnknown` says `bytes` is a lower bound because part of what
+// the plan touches could not be read, and `needsFullDiskAccess` says some
+// items can only be moved once that access is granted.
 function publicPlan(computed) {
   return {
     hash: computed.hash,
@@ -91,6 +92,7 @@ function publicPlan(computed) {
     bytes: computed.bytes ?? null,
     ...(computed.kept && computed.kept.length > 0 ? { kept: computed.kept } : {}),
     ...(computed.sizeUnknown ? { sizeUnknown: true } : {}),
+    ...(computed.needsFullDiskAccess ? { needsFullDiskAccess: true } : {}),
   };
 }
 

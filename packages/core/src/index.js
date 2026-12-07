@@ -21,6 +21,7 @@ require('./tasks/power/keep-awake');
 require('./tasks/apps/list');
 require('./tasks/apps/uninstall');
 require('./tasks/apps/restore');
+require('./tasks/apps/cleanup');
 require('./tasks/folders/list');
 require('./tasks/folders/add');
 require('./tasks/folders/remove');

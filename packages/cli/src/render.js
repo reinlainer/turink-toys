@@ -49,6 +49,11 @@ function renderPlan(plan) {
     }
     if (kept.length > 10) lines.push(`  … ${kept.length - 10} more`);
   }
+  if (plan.needsFullDiskAccess) {
+    lines.push(
+      'Items protected by macOS need Full Disk Access, which this terminal does not have. Allow the terminal app under System Settings > Privacy & Security > Full Disk Access first, or what is not moved is kept for apps.cleanup.'
+    );
+  }
   return lines.join('\n');
 }
 
