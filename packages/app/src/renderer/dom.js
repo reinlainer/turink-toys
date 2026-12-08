@@ -12,5 +12,14 @@
     return node;
   }
 
-  window.TurinkDom = { el };
+  // A dot, a bold state and an optional muted note, as cards show what a
+  // setting is doing. `kind` is on, wait or warn.
+  function statusLine(kind, title, rest) {
+    const line = el('div', `status-line ${kind}`);
+    line.append(el('span', 'status-dot'), el('strong', null, title));
+    if (rest) line.appendChild(el('span', 'muted', rest));
+    return line;
+  }
+
+  window.TurinkDom = { el, statusLine };
 })();

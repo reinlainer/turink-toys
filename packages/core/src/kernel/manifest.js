@@ -83,6 +83,20 @@ function requiresConfirmation(task) {
   return task.risk === 'destroy';
 }
 
+// The task's input as plain JSON Schema, for callers outside this kernel such
+// as agent clients. The keys only the front ends read are left out.
+const FRONT_END_KEYS = ['label', 'positional', 'optionsFrom'];
+
+function publicSchema(task) {
+  const properties = {};
+  for (const [name, rule] of Object.entries(task.input.properties || {})) {
+    properties[name] = Object.fromEntries(Object.entries(rule).filter(([key]) => !FRONT_END_KEYS.includes(key)));
+  }
+  const schema = { type: 'object', properties };
+  if (task.input.required && task.input.required.length > 0) schema.required = [...task.input.required];
+  return schema;
+}
+
 function requiresLock(task) {
   return task.risk === 'mutate' || task.risk === 'destroy';
 }
@@ -160,4 +174,4 @@ function coerce(task, name, rule, value) {
   return value;
 }
 
-module.exports = { defineTask, validateInput, requiresConfirmation, requiresLock, RISK, COST };
+module.exports = { defineTask, validateInput, requiresConfirmation, requiresLock, publicSchema, RISK, COST };

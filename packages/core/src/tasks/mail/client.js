@@ -1,17 +1,19 @@
 'use strict';
 
-const { ImapFlow } = require('imapflow');
-const { simpleParser } = require('mailparser');
-const { convert: htmlToText } = require('html-to-text');
 const { fail } = require('../../kernel/errors');
+const { REENTER } = require('./account');
 
 // Reading only. The mailbox is opened with EXAMINE, which the server treats as
 // read-only, and messages are fetched with BODY.PEEK, which leaves the \Seen
 // flag alone. No command that changes a mailbox is ever sent.
+//
+// The mail libraries are required where they are used: they are large, and
+// every command and the window load this module through the task list.
 
 const TEXT_LIMIT = 20000;
 
 function connect(account, options = {}) {
+  const { ImapFlow } = require('imapflow');
   const client = new ImapFlow({
     host: account.server,
     port: account.port,
@@ -31,14 +33,21 @@ function connect(account, options = {}) {
   return client;
 }
 
+// Error codes that mean the server could not be reached, from the IMAP and
+// the SMTP library alike.
+const NETWORK = ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET', 'EAI_AGAIN', 'ECONNECTION', 'ESOCKET', 'EDNS'];
+
+function unreachable(err) {
+  const code = err && (err.code || err.cause?.code);
+  return NETWORK.includes(code) || /timeout/i.test(err?.message || '');
+}
+
 function explain(err) {
   if (err && err.authenticationFailed) {
-    fail('MAIL_LOGIN_FAILED', 'The mail server refused the account or password.', {
-      hint: 'A person has to enter the account again on the MCP screen of the Turink Toys window.',
-    });
+    fail('MAIL_LOGIN_FAILED', 'The mail server refused the account or password.', { hint: REENTER });
   }
   const code = err && (err.code || err.cause?.code);
-  if (['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET', 'EAI_AGAIN'].includes(code) || /timeout/i.test(err?.message || '')) {
+  if (unreachable(err)) {
     fail('MAIL_CONNECT_FAILED', `Could not reach the mail server (${code || 'timeout'}).`, {
       hint: 'Check that this Mac is on a network that reaches the server, then run the command again.',
       retryable: true,
@@ -73,10 +82,11 @@ function addresses(field) {
 // One message in the shape the tasks return. Missing fields stay null so a
 // caller can tell an empty subject from one that was never sent.
 async function parseMessage(source, meta = {}) {
+  const { simpleParser } = require('mailparser');
   const parsed = await simpleParser(source, { skipImageLinks: true });
   // Many mail clients send only HTML, and a caller reading for content needs
   // the words either way.
-  const full = parsed.text ?? (parsed.html ? htmlToText(parsed.html, { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }] }) : null);
+  const full = parsed.text ?? (parsed.html ? require('html-to-text').convert(parsed.html, { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }] }) : null);
   const truncated = full !== null && full.length > TEXT_LIMIT;
   const sent = parsed.date instanceof Date && !Number.isNaN(parsed.date.getTime()) ? parsed.date : null;
   return {
@@ -158,4 +168,4 @@ async function readBatch(client, { mailbox, point, since, limit }) {
   }
 }
 
-module.exports = { open, verify, readBatch, parseMessage, TEXT_LIMIT };
+module.exports = { unreachable, open, verify, readBatch, parseMessage, TEXT_LIMIT };

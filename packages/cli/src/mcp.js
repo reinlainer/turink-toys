@@ -7,33 +7,28 @@ const core = require('@turink/core');
 // client can call tasks as tools. Messages are JSON-RPC 2.0, one per line. Only
 // tasks whose manifest opts in with `mcp: true` are offered; each runs through
 // the same kernel as the command line.
-//
-// Entering the mail account is not a task at all: the password is typed by a
-// person in the window and never passes through an agent.
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 const toolName = (id) => id.replace(/[.-]/g, '_');
 
 function schemaOf(task) {
-  const properties = {};
-  for (const [name, rule] of Object.entries(task.input.properties || {})) {
-    const out = { type: rule.type, description: rule.description };
-    for (const key of ['default', 'enum', 'minimum', 'maximum', 'items']) {
-      if (rule[key] !== undefined) out[key] = rule[key];
-    }
-    properties[name] = out;
-  }
+  const schema = core.manifest.publicSchema(task);
   // A task that needs confirmation answers its first call with the plan and a
   // hash; the agent shows the plan to the person and calls again with it.
-  if (task.risk === 'destroy') {
-    properties.confirm = {
+  if (core.manifest.requiresConfirmation(task)) {
+    schema.properties.confirm = {
       type: 'string',
       description: 'Leave out on the first call. After the person approved the plan that call returned, pass its hash here with the same arguments.',
     };
   }
-  const schema = { type: 'object', properties };
-  if (task.input.required && task.input.required.length > 0) schema.required = task.input.required;
   return schema;
+}
+
+function reply(body, isError = false) {
+  const result = { content: [{ type: 'text', text: JSON.stringify(body) }] };
+  if (isError) result.isError = true;
+  else result.structuredContent = body;
+  return { result };
 }
 
 function describe(task) {
@@ -44,7 +39,7 @@ function describe(task) {
     inputSchema: schemaOf(task),
     annotations: {
       readOnlyHint: task.risk === 'read',
-      destructiveHint: task.risk === 'destroy',
+      destructiveHint: core.manifest.requiresConfirmation(task),
       idempotentHint: task.idempotent,
     },
   };
@@ -62,18 +57,16 @@ async function call(name, args) {
     const outcome = await core.execute.runTask(task.id, input, { source: 'mcp', ephemeral: true, confirm });
     const body = { status: outcome.status, result: outcome.result };
     if (outcome.warnings.length > 0) body.warnings = outcome.warnings;
-    return { result: { content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body } };
+    return reply(body);
   } catch (err) {
     if (err.code === 'NEEDS_CONFIRM' && err.payload) {
-      const body = {
+      return reply({
         status: 'needs_confirm',
         plan: err.payload.plan,
         next: 'Show this plan to the person. Only after they approve it, call the same tool again with the same arguments and "confirm" set to plan.hash.',
-      };
-      return { result: { content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body } };
+      });
     }
-    const error = err instanceof core.errors.TaskError ? err.toJSON() : { code: 'FAILED', message: err.message, retryable: false };
-    return { result: { content: [{ type: 'text', text: JSON.stringify({ status: 'error', error }) }], isError: true } };
+    return reply({ status: 'error', error: core.errors.toPayload(err) }, true);
   }
 }
 

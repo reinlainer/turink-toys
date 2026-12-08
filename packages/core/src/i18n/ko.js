@@ -531,10 +531,16 @@ module.exports = {
     mcp: {
       subtitle: '에이전트가 쓰는 도구 모음입니다.',
       connectTitle: '에이전트 등록',
-      connectBody: '사용하는 에이전트에 한 번만 등록하십시오.',
-      connectJson: 'Claude Desktop의 설정 → 확장 프로그램 → 「로컬 MCP 서버」의 「구성 편집」으로 연 파일에 아래 설정을 넣고 Claude Desktop을 다시 시작하십시오.',
-      copy: '복사',
-      copied: '복사됨',
+      connectBody: '사용하는 에이전트마다 한 번만 등록하십시오.',
+      clientCurrent: '등록됨',
+      clientNone: '등록 안 됨',
+      clientOther: '다른 Turink Toys로 등록됨',
+      clientMissing: '설치 안 됨',
+      register: '등록',
+      reregister: '다시 등록',
+      unregister: '제거',
+      restartNote: '적용하려면 {name} 앱을 다시 시작하십시오.',
+      notInstalledApp: '응용 프로그램 폴더에 설치한 Turink Toys에서만 등록할 수 있습니다.',
       mailTab: 'Mail',
       mailTitle: '메일 계정',
       mailServer: 'IMAP 서버',
@@ -613,6 +619,12 @@ module.exports = {
     mailSent: '보낸 수신자',
     mailRejected: '거부된 수신자',
     mailSentCopy: '사본을 둔 메일함',
+    mcpCurrent: '등록됨',
+    mcpNone: '등록 안 됨',
+    mcpOther: '다른 Turink Toys로 등록됨',
+    mcpMissing: '설치 안 됨',
+    mcpNext: '다음',
+    mcpRestart: '적용하려면 {name} 앱을 다시 시작하십시오.',
     recent: '최근 24시간',
     older: '지난 이미지',
     duplicate: '이미 보관됨',
@@ -740,6 +752,23 @@ module.exports = {
       message: '메일 서버가 메일을 거부했습니다.',
       hint: '받는 사람을 확인하십시오. 메일은 보내지 않았습니다.',
     },
+    MCP_NOT_INSTALLED: {
+      message: '응용 프로그램 폴더에 설치한 Turink Toys가 아니어서 등록할 수 없습니다.',
+      hint: '응용 프로그램 폴더의 Turink Toys에서 등록하십시오.',
+    },
+    MCP_CLIENT_MISSING: {
+      message: '이 Mac에 해당 에이전트가 설치되어 있지 않습니다.',
+    },
+    MCP_CLIENT_CONFIG_BROKEN: {
+      message: '에이전트의 설정 파일 형식이 잘못되어 수정하지 않았습니다.',
+      hint: '설정 파일을 고치거나 삭제한 후 다시 등록하십시오.',
+    },
+    MCP_REGISTER_FAILED: {
+      message: '에이전트에 등록하지 못했습니다.',
+    },
+    MCP_UNREGISTER_FAILED: {
+      message: '에이전트에서 제거하지 못했습니다.',
+    },
     NEEDS_CONFIRM: {
       message: '실행하기 전에 다음 항목을 확인하십시오.',
       hint: '휴지통으로 이동되므로 나중에 되돌릴 수 있습니다.',
@@ -845,6 +874,34 @@ module.exports = {
   },
 
   task: {
+    'mcp.clients': {
+      title: '에이전트 등록 상태',
+      summary: '에이전트마다 Turink Toys를 MCP 서버로 등록했는지 확인',
+      whenToUse:
+        '이 Mac에 설치된 Claude Desktop, Claude Code, Codex, Antigravity가 지금 실행 중인 Turink Toys를 MCP 서버로 쓰는지 확인할 때 사용합니다.',
+      input: {},
+    },
+
+    'mcp.register': {
+      title: '에이전트에 등록',
+      summary: '에이전트에 Turink Toys를 MCP 서버로 등록',
+      whenToUse:
+        '이 Mac의 에이전트가 Turink Toys를 쓰게 할 때 사용합니다. 다른 위치의 Turink Toys로 등록되어 있으면 지금 실행 중인 앱으로 바꿉니다. Claude Desktop은 다시 시작해야 적용됩니다.',
+      input: {
+        client: { label: '에이전트', description: '등록할 에이전트입니다(claude-desktop, claude-code, codex, antigravity).' },
+      },
+    },
+
+    'mcp.unregister': {
+      title: '에이전트에서 제거',
+      summary: '에이전트에 등록한 Turink Toys 제거',
+      whenToUse:
+        '에이전트가 더는 Turink Toys를 쓰지 않게 할 때 사용합니다. 어느 위치의 Turink Toys로 등록되어 있든 제거합니다. Claude Desktop은 다시 시작해야 적용됩니다.',
+      input: {
+        client: { label: '에이전트', description: '제거할 에이전트입니다(claude-desktop, claude-code, codex, antigravity).' },
+      },
+    },
+
     'mail.status': {
       title: '메일 상태',
       summary: '메일 계정의 저장 여부, 보내기 설정 여부, 메일함별 읽은 지점 확인',

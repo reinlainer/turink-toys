@@ -6,8 +6,7 @@
 // to TOOLS.
 //
 // The server speaks over standard input and output: the agent client starts
-// it when needed, so nothing has to keep running or listen on a port, and
-// every client that takes a command can use it.
+// it when needed, so nothing has to keep running or listen on a port.
 
 (function () {
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
@@ -26,7 +25,7 @@
   screens.push({
     id: 'mcp',
     icon: 'mcp',
-    tasks: TOOLS.flatMap((tool) => tool.tasks),
+    tasks: ['mcp.clients', 'mcp.register', 'mcp.unregister', ...TOOLS.flatMap((tool) => tool.tasks)],
 
     mount(root, ctx) {
       const { el, s } = ctx;
@@ -61,64 +60,83 @@
     },
   });
 
-  function copyButton(ctx, text) {
+  // Each agent client on this Mac with its registration and buttons that make
+  // it start this copy of Turink Toys or stop using it. The core edits the client's own
+  // settings, so a person never has to find a file or type a command.
+  function mountConnect(root, ctx) {
     const { el, s } = ctx;
-    const button = el('button', 'button small', s().mcp.copy);
-    button.type = 'button';
-    button.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(text);
-      button.textContent = s().mcp.copied;
-      setTimeout(() => (button.textContent = s().mcp.copy), 1500);
-    });
-    return button;
-  }
-
-  // The ways agent clients take a server: a command line for the ones with
-  // one, and the mcpServers entry of a settings file for the rest.
-  const CLIENTS = [
-    { id: 'json', label: () => 'Claude Desktop', json: true },
-    { id: 'claude', label: () => 'Claude Code', text: (cmd) => `claude mcp add --scope user turink-toys -- ${cmd}` },
-    { id: 'codex', label: () => 'Codex', text: (cmd) => `codex mcp add turink-toys -- ${cmd}` },
-    { id: 'agy', label: () => 'Antigravity', text: (cmd) => `agy mcp add turink-toys ${cmd}` },
-  ];
-  let client = CLIENTS[0].id;
-
-  async function mountConnect(root, ctx) {
-    const { el, s } = ctx;
+    const t = () => s().mcp;
     const card = el('section', 'card setting-card');
     root.appendChild(card);
-    const server = await window.turink.mcpServer();
-    const quote = (part) => (/[\s"]/.test(part) ? `"${part.replace(/"/g, '\\"')}"` : part);
-    const command = [server.command, ...server.args].map(quote).join(' ');
-    const json = JSON.stringify({ mcpServers: { 'turink-toys': server } }, null, 2);
+    let info = null;
+    let working = null;
+    const restart = new Set();
+
+    async function refresh() {
+      const outcome = await ctx.peek('mcp.clients');
+      if (outcome.ok) info = outcome.result;
+      render();
+    }
+
+    async function change(taskId, client) {
+      working = client.id;
+      render();
+      const outcome = await ctx.run(taskId, { client: client.id }, { quiet: true });
+      working = null;
+      // The task returns the client's new state, so only that row changes.
+      if (outcome.ok) {
+        info.clients = info.clients.map((c) => (c.id === client.id ? outcome.result : c));
+        if (outcome.result.restart) restart.add(client.id);
+      }
+      render();
+    }
+
+    function button(label, className, taskId, client) {
+      const b = el('button', className, label);
+      b.type = 'button';
+      b.disabled = working !== null;
+      b.addEventListener('click', () => change(taskId, client));
+      return b;
+    }
+
+    function stateText(client) {
+      if (!client.installed) return t().clientMissing;
+      return { current: t().clientCurrent, other: t().clientOther, none: t().clientNone }[client.state];
+    }
 
     function render() {
       card.textContent = '';
       const text = el('div', 'setting-text');
-      text.appendChild(el('h2', null, s().mcp.connectTitle));
-      text.appendChild(el('p', 'muted', s().mcp.connectBody));
+      text.appendChild(el('h2', null, t().connectTitle));
+      text.appendChild(el('p', 'muted', t().connectBody));
       card.appendChild(text);
-      const tabs = el('div', 'segmented small');
-      for (const c of CLIENTS) {
-        const tab = el('button', 'segment', c.label(s()));
-        tab.type = 'button';
-        tab.setAttribute('aria-pressed', String(c.id === client));
-        tab.addEventListener('click', () => {
-          client = c.id;
-          render();
-        });
-        tabs.appendChild(tab);
+      if (!info) return;
+      if (!info.launcher) card.appendChild(el('p', 'muted', t().notInstalledApp));
+      const list = el('div', 'client-list');
+      for (const client of info.clients) {
+        const item = el('div', `client-row ${client.installed ? client.state : 'missing'}`);
+        const label = el('div', 'client-label');
+        label.appendChild(el('strong', null, client.name));
+        const state = el('span', 'client-state');
+        state.appendChild(el('span', 'status-dot'));
+        state.appendChild(document.createTextNode(stateText(client)));
+        label.appendChild(state);
+        item.appendChild(label);
+        if (info.launcher && client.installed && client.state !== 'current') {
+          const label = client.state === 'other' ? t().reregister : t().register;
+          item.appendChild(button(label, 'button small', 'mcp.register', client));
+        }
+        if (client.installed && client.state !== 'none') {
+          item.appendChild(button(t().unregister, 'button small', 'mcp.unregister', client));
+        }
+        list.appendChild(item);
+        if (restart.has(client.id)) list.appendChild(el('p', 'client-note', ctx.format(t().restartNote, { name: client.name })));
       }
-      card.appendChild(tabs);
-      const chosen = CLIENTS.find((c) => c.id === client);
-      const value = chosen.json ? json : chosen.text(command);
-      if (chosen.json) card.appendChild(el('p', 'muted', s().mcp.connectJson));
-      const row = el('div', 'command-row');
-      row.append(el('code', 'mono command-text', value), copyButton(ctx, value));
-      card.appendChild(row);
+      card.appendChild(list);
     }
 
     render();
+    refresh();
   }
 
   // ------------------------------------------------------------------ mail
@@ -133,7 +151,20 @@
     let saving = false;
     let problem = null; // { field, message, offerSkip }
     let stopped = false;
-    const draft = { server: '', port: '143', user: '', password: '', smtpServer: '', smtpPort: '25', from: '' };
+    // The form as it opens: the stored account without its password, or empty
+    // fields with the usual unencrypted ports.
+    function formFrom(stored) {
+      return {
+        server: stored ? stored.server : '',
+        port: stored ? String(stored.port) : '143',
+        user: stored ? stored.user : '',
+        password: '',
+        smtpServer: stored?.smtp ? stored.smtp.server : '',
+        smtpPort: stored?.smtp ? String(stored.smtp.port) : '25',
+        from: stored?.smtp ? stored.smtp.from : '',
+      };
+    }
+    const draft = formFrom(null);
 
     async function refresh() {
       const info = await window.turink.mailAccount();
@@ -145,16 +176,7 @@
     function startEditing() {
       editing = true;
       problem = null;
-      const stored = account && !account.damaged ? account : null;
-      Object.assign(draft, {
-        server: stored ? stored.server : '',
-        port: stored ? String(stored.port) : '143',
-        user: stored ? stored.user : '',
-        password: '',
-        smtpServer: stored && stored.smtp ? stored.smtp.server : '',
-        smtpPort: stored && stored.smtp ? String(stored.smtp.port) : '25',
-        from: stored && stored.smtp ? stored.smtp.from : '',
-      });
+      Object.assign(draft, formFrom(account && !account.damaged ? account : null));
       render();
       card.querySelector('input')?.focus();
     }
@@ -288,9 +310,7 @@
         return;
       }
 
-      const line = el('div', 'status-line on');
-      line.append(el('span', 'status-dot'), el('strong', null, t().mailStored));
-      card.appendChild(line);
+      card.appendChild(ctx.statusLine('on', t().mailStored));
 
       // Receiving and sending side by side, each with what it uses.
       const grid = el('div', 'account-grid');

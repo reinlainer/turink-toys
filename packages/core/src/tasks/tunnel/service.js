@@ -8,6 +8,7 @@ const https = require('https');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { fail } = require('../../kernel/errors');
+const { isPort } = require('../../kernel/validate');
 
 const exec = promisify(execFile);
 
@@ -59,9 +60,6 @@ function isIpv4(value) {
   return Boolean(parts) && parts.slice(1).every((p) => Number(p) <= 255);
 }
 
-function isPort(value) {
-  return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 65535 && /^\d+$/.test(String(value));
-}
 
 function checkTarget(server, port) {
   if (!isIpv4(server)) {

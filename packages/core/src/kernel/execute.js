@@ -5,7 +5,7 @@ const lock = require('./lock');
 const plan = require('./plan');
 const registry = require('./registry');
 const { validateInput, requiresConfirmation, requiresLock } = require('./manifest');
-const { TaskError, fail } = require('./errors');
+const { TaskError, fail, toPayload } = require('./errors');
 
 // One path serves every front end. A GUI button, a Finder quick action, a
 // terminal command and an agent all arrive here, so a safety gate cannot be
@@ -48,24 +48,22 @@ async function runTask(taskId, rawInput, options = {}) {
       return { runId: run.id, status: 'ok', result, warnings: run.warnings };
     }
 
-    if (computed) {
-      if (requiresConfirmation(task)) {
-        const token = options.confirm;
-        if (!token) {
-          const payload = { status: 'needs_confirm', plan: publicPlan(computed) };
-          const err = new TaskError('NEEDS_CONFIRM', confirmMessage(computed), {
-            hint: `Re-run the same command with --confirm ${computed.hash}`,
-            retryable: true,
-          });
-          await run.end('needs_confirm', { plan: publicPlan(computed), error: err.toJSON() });
-          throw Object.assign(err, { runId: run.id, payload });
-        }
-        if (!plan.matches(computed, token)) {
-          fail('PLAN_MISMATCH', 'The confirmed plan no longer matches what is on disk.', {
-            hint: `Re-run without --confirm to obtain the current plan hash (now ${computed.hash}).`,
-            retryable: true,
-          });
-        }
+    if (computed && requiresConfirmation(task)) {
+      const token = options.confirm;
+      if (!token) {
+        const payload = { status: 'needs_confirm', plan: publicPlan(computed) };
+        const err = new TaskError('NEEDS_CONFIRM', confirmMessage(computed), {
+          hint: `Re-run the same command with --confirm ${computed.hash}`,
+          retryable: true,
+        });
+        await run.end('needs_confirm', { plan: publicPlan(computed), error: err.toJSON() });
+        throw Object.assign(err, { runId: run.id, payload });
+      }
+      if (!plan.matches(computed, token)) {
+        fail('PLAN_MISMATCH', 'The confirmed plan no longer matches what is on disk.', {
+          hint: `Re-run without --confirm to obtain the current plan hash (now ${computed.hash}).`,
+          retryable: true,
+        });
       }
     }
 
@@ -75,8 +73,7 @@ async function runTask(taskId, rawInput, options = {}) {
     return { runId: run.id, status, result, warnings: run.warnings };
   } catch (err) {
     if (err.code !== 'NEEDS_CONFIRM') {
-      const payload = err instanceof TaskError ? err.toJSON() : { code: 'FAILED', message: err.message, retryable: false };
-      await run.end('error', { error: payload });
+      await run.end('error', { error: toPayload(err) });
       err.runId = run.id;
     }
     throw err;

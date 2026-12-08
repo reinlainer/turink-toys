@@ -8,7 +8,7 @@
 // Every label comes from the main process, so this file carries no language.
 
 (function () {
-  const { el } = window.TurinkDom;
+  const { el, statusLine } = window.TurinkDom;
   const { icon, hydrate } = window.TurinkIcons;
 
   const ui = {
@@ -289,6 +289,7 @@
   const ctx = {
     s,
     el,
+    statusLine,
     icon,
     format,
     formatBytes,
