@@ -19,7 +19,7 @@ async function runTask(taskId, rawInput, options = {}) {
     taskId: task.id,
     source: options.source || 'cli',
     onEvent: options.onEvent || null,
-    ephemeral: options.ephemeral === true && (task.risk === 'read' || task.preference),
+    ephemeral: task.private || (options.ephemeral === true && (task.risk === 'read' || task.preference)),
   });
 
   // The caller needs the identifier before the work finishes so it can follow a
@@ -37,7 +37,18 @@ async function runTask(taskId, rawInput, options = {}) {
     if (task.plan) {
       computed = plan.withHash(await task.plan(run, input));
       run.emit('plan', { summary: computed.summary, hash: computed.hash, items: computed.items?.length ?? 0 });
+    }
 
+    // A dry run never executes, so it needs no confirmation. A task with a
+    // plan shows it; one without has nothing to preview beyond the checked
+    // input, so that is what returns.
+    if (options.dryRun) {
+      const result = computed ? { dryRun: true, plan: publicPlan(computed) } : { dryRun: true, plan: null, input };
+      await run.end('ok', { result });
+      return { runId: run.id, status: 'ok', result, warnings: run.warnings };
+    }
+
+    if (computed) {
       if (requiresConfirmation(task)) {
         const token = options.confirm;
         if (!token) {
@@ -55,12 +66,6 @@ async function runTask(taskId, rawInput, options = {}) {
             retryable: true,
           });
         }
-      }
-
-      if (options.dryRun) {
-        const result = { dryRun: true, plan: publicPlan(computed) };
-        await run.end('ok', { result });
-        return { runId: run.id, status: 'ok', result, warnings: run.warnings };
       }
     }
 

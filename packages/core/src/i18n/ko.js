@@ -19,6 +19,7 @@ module.exports = {
     apps: '앱',
     clipboard: '클립보드',
     tunnel: '프록시 터널',
+    mail: '메일',
   },
 
   update: {
@@ -103,6 +104,7 @@ module.exports = {
       folders: '폴더',
       images: '이미지',
       clipboard: '클립보드',
+      mcp: 'MCP',
       other: '기타',
     },
 
@@ -525,6 +527,49 @@ module.exports = {
       tunnelTurnOff: "끄기",
       tunnelTurnOn: "켜기",
     },
+
+    mcp: {
+      subtitle: '에이전트가 쓰는 도구 모음입니다.',
+      connectTitle: '에이전트 등록',
+      connectBody: '사용하는 에이전트에 한 번만 등록하십시오.',
+      connectJson: 'Claude Desktop의 설정 → 확장 프로그램 → 「로컬 MCP 서버」의 「구성 편집」으로 연 파일에 아래 설정을 넣고 Claude Desktop을 다시 시작하십시오.',
+      copy: '복사',
+      copied: '복사됨',
+      mailTab: 'Mail',
+      mailTitle: '메일 계정',
+      mailServer: 'IMAP 서버',
+      mailPort: '포트',
+      mailUser: '계정',
+      mailPassword: '암호',
+      mailPlainWarning: '계정과 암호를 암호화하지 않고 전송하므로 신뢰할 수 있는 네트워크에서만 사용하십시오.',
+      mailSave: '저장',
+      mailChecking: '로그인 확인 중…',
+      mailCancel: '취소',
+      mailSaveAnyway: '확인하지 않고 저장',
+      mailConnectFailed: 'IMAP 서버에 연결할 수 없어 계정을 확인하지 못했습니다.',
+      mailLoginFailed: '계정이나 암호가 맞지 않습니다.',
+      mailBadServer: '서버 주소를 mail.example.com이나 192.168.0.10처럼 입력하십시오.',
+      mailBadPort: '포트에는 1부터 65535 사이의 숫자를 입력하십시오.',
+      mailBadUser: '계정을 입력하십시오.',
+      mailBadPassword: '암호에는 영문, 숫자, 기호만 사용할 수 있습니다.',
+      mailNotSaved: '계정을 저장하지 못했습니다.',
+      mailSmtpServer: 'SMTP 서버',
+      mailSmtpOptional: '보내지 않으면 비움',
+      mailFrom: '보내는 주소',
+      mailBadFrom: '보내는 주소를 name@example.com처럼 입력하십시오.',
+      mailSmtpConnectFailed: 'SMTP 서버에 연결할 수 없어 계정을 확인하지 못했습니다.',
+      mailSmtpLoginFailed: 'SMTP 서버에 로그인하지 못했습니다. 계정이나 암호를 확인하십시오.',
+      mailReceive: '받기',
+      mailSend: '보내기',
+      mailServerLabel: '서버',
+      mailNotSet: '설정 안 됨',
+      mailStored: '계정 저장됨',
+      mailChange: '계정 변경',
+      mailRemove: '계정 삭제',
+      mailRemoveTitle: '메일 계정을 삭제하시겠습니까?',
+      mailRemoveBody: '이 Mac에 저장한 계정과 암호를 삭제합니다.',
+      mailRemoveOk: '삭제',
+    },
   },
 
   // Notification Center messages when folders are added from the menu bar.
@@ -556,6 +601,18 @@ module.exports = {
   // Row labels and values a finished run shows. Kept short because they sit in
   // a narrow column beside their value.
   result: {
+    mailAccount: '메일 계정',
+    mailConfigured: '저장됨',
+    mailNotConfigured: '설정 안 됨',
+    mailReadUpTo: '{date}까지 읽음',
+    mailSetupNote: 'Turink Toys 창의 MCP 화면에서 메일 계정을 입력하십시오.',
+    mailFetched: '읽은 메일',
+    mailRemaining: '남은 메일',
+    mailNoSubject: '(제목 없음)',
+    mailCommitNote: '메일을 처리한 후 next의 값으로 mail.commit을 실행하십시오.',
+    mailSent: '보낸 수신자',
+    mailRejected: '거부된 수신자',
+    mailSentCopy: '사본을 둔 메일함',
     recent: '최근 24시간',
     older: '지난 이미지',
     duplicate: '이미 보관됨',
@@ -655,6 +712,34 @@ module.exports = {
   // Displayed when a run stops at a gate. The English message stays in the
   // machine-readable payload; this is what the window shows instead.
   error: {
+    MAIL_NOT_CONFIGURED: {
+      message: '이 Mac에 저장된 메일 계정이 없거나 읽을 수 없습니다.',
+      hint: '사용자가 Turink Toys 창의 MCP 화면에서 서버, 계정, 암호를 입력해야 합니다.',
+    },
+    MAIL_LOGIN_FAILED: {
+      message: '메일 서버가 계정이나 암호를 거부했습니다.',
+      hint: '사용자가 Turink Toys 창의 MCP 화면에서 계정을 다시 입력해야 합니다.',
+    },
+    MAIL_CONNECT_FAILED: {
+      message: '메일 서버에 연결할 수 없습니다.',
+      hint: '이 Mac이 서버에 연결할 수 있는 네트워크에 있는지 확인한 후 다시 실행하십시오.',
+    },
+    MAIL_MAILBOX_MISSING: {
+      message: '서버에 해당 메일함이 없습니다.',
+      hint: '받은편지함을 읽으려면 --mailbox를 지정하지 마십시오.',
+    },
+    MAIL_NO_START: {
+      message: '아직 읽은 메일이 없어 이어서 읽을 지점이 없습니다.',
+      hint: '처음 읽을 때는 --since YYYY-MM-DD를 지정하십시오.',
+    },
+    MAIL_SEND_NOT_CONFIGURED: {
+      message: '저장된 메일 계정에 보내기가 설정되어 있지 않습니다.',
+      hint: '사용자가 Turink Toys 창의 MCP 화면에서 SMTP 서버와 보내는 주소를 입력해야 합니다.',
+    },
+    MAIL_SEND_REFUSED: {
+      message: '메일 서버가 메일을 거부했습니다.',
+      hint: '받는 사람을 확인하십시오. 메일은 보내지 않았습니다.',
+    },
     NEEDS_CONFIRM: {
       message: '실행하기 전에 다음 항목을 확인하십시오.',
       hint: '휴지통으로 이동되므로 나중에 되돌릴 수 있습니다.',
@@ -760,6 +845,53 @@ module.exports = {
   },
 
   task: {
+    'mail.status': {
+      title: '메일 상태',
+      summary: '메일 계정의 저장 여부, 보내기 설정 여부, 메일함별 읽은 지점 확인',
+      whenToUse:
+        'mail.fetch를 실행하기 전에 사용자가 메일 계정을 입력했는지, 어디부터 이어서 읽는지 확인할 때 사용합니다. 서버에 연결하지 않으며 서버 주소, 계정, 암호는 보여 주지 않습니다.',
+      input: {},
+    },
+
+    'mail.fetch': {
+      title: '메일 읽기',
+      summary: '서버의 상태를 바꾸지 않고 메일함의 다음 메일 읽기',
+      whenToUse:
+        '새로 받은 회사 메일을 읽을 때 사용합니다. 마지막 mail.commit이 기록한 지점 다음부터 읽으며, 처음에는 --since를 지정해야 합니다. 오래된 메일부터 최대 --limit개를 보낸 사람, 받는 사람, 제목, 텍스트 본문, 첨부 목록(이름, 형식, 크기)과 함께 반환합니다. 메일함을 읽기 전용으로 열고 읽음 표시를 바꾸지 않습니다. next의 값으로 mail.commit을 실행하기 전에는 아무것도 기록하지 않으므로 다시 실행하면 같은 메일을 반환합니다.',
+      input: {
+        since: { label: '읽기 시작 날짜', description: '기록된 지점 대신 이 날짜(YYYY-MM-DD) 이후에 받은 메일부터 읽습니다. 처음 읽을 때는 필수입니다.' },
+        limit: { label: '한 번에 읽을 메일 수', description: '한 번 실행할 때 반환할 최대 메일 수입니다.' },
+        mailbox: { label: '메일함', description: '읽을 메일함입니다.' },
+      },
+    },
+
+    'mail.commit': {
+      title: '메일 읽은 지점 기록',
+      summary: 'mail.fetch가 반환한 메일을 처리했다고 기록',
+      whenToUse:
+        'mail.fetch가 반환한 메일을 처리한 후 next의 값을 전달하여 다음 mail.fetch가 그 다음부터 읽게 할 때 사용합니다. 이 Mac에 있는 이 도구의 기록만 바꾸며 메일 서버에는 연결하지 않습니다.',
+      input: {
+        mailbox: { label: '메일함', description: 'next에 있는 메일함입니다.' },
+        uidValidity: { label: '메일함 번호 체계', description: 'next에 있는 uidValidity입니다.' },
+        uid: { label: '마지막 메일', description: 'next에 있는 uid입니다.' },
+        date: { label: '마지막 메일의 날짜', description: 'next에 있는 date입니다.' },
+      },
+    },
+
+    'mail.send': {
+      title: '메일 보내기',
+      summary: '저장된 메일 계정으로 텍스트 메일 보내기',
+      whenToUse:
+        '사용자가 요청한 메일을 보내거나 답장할 때 사용합니다. 처음 실행하면 보낼 메일의 내용과 해시만 반환합니다. 이 내용을 사용자에게 보여 주고 사용자가 승인하면 같은 인수와 그 해시를 confirm에 넣어 다시 실행하십시오. 보낸 메일은 되돌릴 수 없습니다. 사본은 보낸편지함에 추가합니다. 첨부 파일은 지원하지 않습니다.',
+      input: {
+        to: { label: '받는 사람', description: '받는 사람의 메일 주소입니다.' },
+        cc: { label: '참조', description: '참조로 받는 사람의 메일 주소입니다.' },
+        subject: { label: '제목', description: '메일 제목입니다.' },
+        text: { label: '본문', description: '텍스트 본문입니다.' },
+        inReplyTo: { label: '답장할 메일', description: '답장할 메일의 messageId(mail.fetch가 반환한 값)입니다. 같은 대화로 묶입니다.' },
+      },
+    },
+
     'archive.compress': {
       title: '압축',
       summary: 'Windows에서도 파일 이름이 올바르게 표시되는 ZIP 파일 생성',

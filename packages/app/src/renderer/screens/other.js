@@ -155,7 +155,7 @@
     }
 
     function statusLine(kind, title, rest) {
-      const line = el('div', `tunnel-status ${kind}`);
+      const line = el('div', `status-line ${kind}`);
       line.appendChild(el('span', 'status-dot'));
       line.appendChild(el('strong', null, title));
       if (rest) line.appendChild(el('span', 'muted', rest));
@@ -164,9 +164,9 @@
 
     function targetRow() {
       const current = draft || { server: status.server, port: String(status.port) };
-      const row = el('div', 'tunnel-target');
+      const row = el('div', 'field-row');
       const field = (label, value, width, key) => {
-        const box = el('label', 'tunnel-field');
+        const box = el('label', 'inline-field');
         box.appendChild(el('span', null, label));
         const input = el('input');
         input.type = 'text';
@@ -182,7 +182,7 @@
       };
       row.appendChild(field(t().tunnelServer, current.server, '150px', 'server'));
       row.appendChild(field(t().tunnelPort, current.port, '80px', 'port'));
-      const actions = el('div', 'tunnel-target-actions');
+      const actions = el('div', 'field-actions');
       row.appendChild(actions);
 
       function renderActions() {
@@ -281,9 +281,9 @@
       }
 
       if (!on) {
-        if (removedNote) card.appendChild(el('p', 'muted tunnel-foot', t().tunnelRemoved));
+        if (removedNote) card.appendChild(el('p', 'muted card-foot', t().tunnelRemoved));
         if (installed) {
-          const foot = el('div', 'tunnel-foot');
+          const foot = el('div', 'card-foot');
           const remove = el('button', 'text-button subtle', t().tunnelRemove);
           remove.type = 'button';
           remove.addEventListener('click', async () => {

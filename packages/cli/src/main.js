@@ -27,6 +27,10 @@ async function main(argv) {
   if (command === 'runs') {
     return handleRuns(rest);
   }
+  if (command === 'mcp') {
+    await require('./mcp').serve();
+    return EXIT.OK;
+  }
 
   return handleTask(command, rest);
 }
@@ -127,7 +131,11 @@ async function handleTask(taskId, argv) {
       out(JSON.stringify({ run: outcome.runId, status: outcome.status, result: outcome.result }));
     } else if (!options.stream) {
       if (outcome.result?.dryRun) {
-        out(renderPlan(outcome.result.plan));
+        out(
+          outcome.result.plan
+            ? renderPlan(outcome.result.plan)
+            : `Dry run: nothing was done. ${task.id} would run with ${JSON.stringify(outcome.result.input)}.`
+        );
       } else {
         const shown = present.present(task, outcome.result, (key, fallback, params) =>
           i18n.t(locale, key, fallback, params)

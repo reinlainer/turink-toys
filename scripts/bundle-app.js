@@ -78,6 +78,34 @@ ${plistEntries(fields, 1)}
 `;
 }
 
+// Every package the named workspace packages depend on, directly or through
+// another package, as hoisted into the root node_modules. A package npm had to
+// nest inside another travels with that package's own copy. Reading the tree
+// instead of listing names is what keeps a new dependency from going missing
+// in the bundle while working from the source.
+function runtimeDependencies(workspaces) {
+  const found = new Set();
+  const queue = [];
+  const enqueue = (pkg) => {
+    for (const name of Object.keys(pkg.dependencies || {})) queue.push({ name, optional: false });
+    for (const name of Object.keys(pkg.optionalDependencies || {})) queue.push({ name, optional: true });
+  };
+  for (const name of workspaces) enqueue(require(path.join(ROOT, 'packages', name, 'package.json')));
+  while (queue.length > 0) {
+    const { name, optional } = queue.shift();
+    if (name.startsWith('@turink/') || found.has(name)) continue;
+    const manifest = path.join(ROOT, 'node_modules', name, 'package.json');
+    if (!fs.existsSync(manifest)) {
+      // An optional dependency for another platform is simply not installed.
+      if (optional) continue;
+      throw new Error(`${name} is needed at run time but is not in node_modules. Run npm install first.`);
+    }
+    found.add(name);
+    enqueue(JSON.parse(fs.readFileSync(manifest, 'utf8')));
+  }
+  return [...found].sort();
+}
+
 // Only the workspace packages the application actually loads are copied. Pulling
 // in the whole tree would carry Electron itself into its own bundle.
 function copyRuntime(target) {
@@ -90,11 +118,8 @@ function copyRuntime(target) {
     });
   }
 
-  for (const dep of ['yauzl', 'yazl', 'fd-slicer', 'pend', 'buffer-crc32']) {
-    const from = path.join(ROOT, 'node_modules', dep);
-    if (fs.existsSync(from)) {
-      fs.cpSync(from, path.join(appDir, 'node_modules', dep), { recursive: true });
-    }
+  for (const dep of runtimeDependencies(['core', 'cli'])) {
+    fs.cpSync(path.join(ROOT, 'node_modules', dep), path.join(appDir, 'node_modules', dep), { recursive: true });
   }
   // The workspace resolves @turink/* through symlinks that do not survive the
   // copy, so the link is recreated inside the bundle.

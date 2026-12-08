@@ -59,6 +59,14 @@ function defineTask(spec) {
     // folder list. Changing a preference is not work done on the machine, so a
     // front end may run it without leaving a journal entry.
     preference: spec.preference === true,
+    // A private task returns content that belongs to the person, such as the
+    // text of their mail. Its runs are never journalled, so that content is not
+    // left in the activity log on disk.
+    private: spec.private === true,
+    // Offered to agent clients as a tool by "turink-toys mcp". Opting in per
+    // task keeps anything that changes the machine off that surface unless
+    // it was chosen for it.
+    mcp: spec.mcp === true,
     input: spec.input,
     output: spec.output || null,
     errors: spec.errors || [],

@@ -642,17 +642,17 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .card-divider { height: 1px; background: var(--line); margin: 0 -20px; }
 .notice { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; color: var(--ink-2); line-height: 1.55; max-width: 72ch; }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
-.tunnel-target { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.tunnel-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
-.tunnel-field input { padding: 5px 9px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); font-family: var(--mono); font-size: 12.5px; font-weight: 400; color: var(--ink); }
-.tunnel-target-actions { display: flex; align-items: center; gap: 10px; padding-bottom: 5px; }
-.tunnel-status { display: flex; align-items: center; gap: 10px; }
-.tunnel-status strong { font-weight: 600; }
-.tunnel-status.on strong { color: var(--accent-text); }
-.tunnel-status.wait .status-dot { background: var(--ink-3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink-3) 18%, transparent); }
-.tunnel-status.warn .status-dot { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-soft); }
-.tunnel-status.warn strong { color: var(--warn); }
-.tunnel-foot { display: flex; justify-content: flex-end; margin-top: -6px; }
+.field-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.inline-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.inline-field input { padding: 5px 9px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); font-family: var(--mono); font-size: 12.5px; font-weight: 400; color: var(--ink); }
+.field-actions { display: flex; align-items: center; gap: 10px; padding-bottom: 5px; }
+.status-line { display: flex; align-items: center; gap: 10px; }
+.status-line strong { font-weight: 600; }
+.status-line.on strong { color: var(--accent-text); }
+.status-line.wait .status-dot { background: var(--ink-3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink-3) 18%, transparent); }
+.status-line.warn .status-dot { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-soft); }
+.status-line.warn strong { color: var(--warn); }
+.card-foot { display: flex; justify-content: flex-end; margin-top: -6px; }
 .text-button.subtle { color: var(--ink-3); }
 
 /* ------------------------------------------------------------ generic form */
@@ -1217,3 +1217,21 @@ body.busy .action-bar .button.primary { pointer-events: none; opacity: 0.55; }
 .clip-bar .button[hidden] { display: none; }
 .clip-bar-space { flex: 1; }
 .clip-bar .danger-text:not(:disabled) { color: var(--danger); }
+
+/* MCP screen */
+.command-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.command-text { flex: 1 1 360px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; user-select: all; }
+.mcp-tool { display: flex; flex-direction: column; gap: 16px; }
+.mail-form { display: flex; flex-direction: column; gap: 12px; }
+.mail-form .warning { color: var(--warn); font-size: 12.5px; margin: 0; }
+.inline-field input[aria-invalid="true"] { border-color: var(--warn); }
+.account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.account-box { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.account-box.off { border-style: dashed; background: transparent; }
+.account-box.off p { margin: 0; font-size: 13px; }
+.account-box-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.account-tag { padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.account-box.off .account-tag { background: var(--hover); color: var(--ink-3); }
+.account-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
+.account-rows dt { color: var(--ink-3); }
+.account-rows dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }

@@ -36,6 +36,10 @@ contextBridge.exposeInMainWorld('turink', {
   openExternal: (url) => ipcRenderer.invoke('shell:external', url),
   openSettings: (pane) => ipcRenderer.invoke('shell:settings', pane),
   fullDiskAccess: () => ipcRenderer.invoke('access:fullDisk'),
+  mcpServer: () => ipcRenderer.invoke('mcp:server'),
+  mailAccount: () => ipcRenderer.invoke('mail:account'),
+  saveMailAccount: (form) => ipcRenderer.invoke('mail:save', form),
+  removeMailAccount: () => ipcRenderer.invoke('mail:remove'),
 
   // Images screen and viewer window.
   imagesInitial: () => ipcRenderer.invoke('images:initial'),
