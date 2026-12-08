@@ -35,7 +35,10 @@ function renderPlan(plan) {
     const size = item.sizeUnknown ? '  (size unknown)' : item.bytes ? `  (${formatBytes(item.bytes)})` : '';
     const basis = item.basis === 'name' ? '  [matched by name only]' : '';
     const guarded = item.protected ? '  [protected by macOS]' : '';
-    lines.push(`  ${item.path}${size}${basis}${guarded}`);
+    // Most plans list paths; one that lists something else, such as a mail
+    // message, is shown by its fields.
+    const what = item.path ?? JSON.stringify(item).slice(0, 300);
+    lines.push(`  ${what}${size}${basis}${guarded}`);
   }
   if (plan.items.length > 10) lines.push(`  … ${plan.items.length - 10} more`);
 

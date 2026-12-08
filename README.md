@@ -72,6 +72,10 @@ application in place.
 | `clipboard.collect` | Turn keeping clipboard images on or off |
 | `mouse.status` | Report whether the mouse wheel direction is reversed |
 | `mouse.reverse` | Reverse the scroll direction of mouse wheels and leave the trackpad as it is |
+| `mail.status` | Report whether a mail account is stored, whether it can send, and how far each mailbox has been read |
+| `mail.fetch` | Read the next messages of a mailbox without changing anything on the server |
+| `mail.commit` | Record that the messages a `mail.fetch` returned have been handled |
+| `mail.send` | Send a plain text message from the stored mail account |
 
 ### The archive problem
 
@@ -244,6 +248,78 @@ Every run writes an NDJSON journal under
 `~/Library/Application Support/turink-toys/runs/`, which is how the graphical
 application and the command line observe each other's work. Entries older than
 thirty days are swept once a day, on the first run after the interval passes.
+A task that returns personal content, such as `mail.fetch`, is never journalled.
+
+## Mail
+
+Reading uses one IMAP account and never changes it. The mailbox is
+opened with `EXAMINE`, which the server treats as read-only, and messages are
+fetched with `BODY.PEEK`, so read marks stay as they were. There is no way to
+move, flag or delete mail.
+
+A person enters the account once, on the MCP screen of the window: IMAP server,
+port, account and password, and for sending an SMTP server, port and sending
+address (left empty, sending stays off). The window logs in with them first and stores them
+only if the server accepts them, or, when the server cannot be reached at that
+moment, on request without the check. They go into the login keychain as one
+item; the password reaches the keychain tool on its standard input, so it never
+appears in a process's arguments, and no task, journal or agent receives it.
+Passwords are limited to printable ASCII, which is what the keychain tool reads
+back unchanged.
+
+The connection is plain IMAP without TLS or STARTTLS, because the server this
+was built for offers neither; SMTP uses STARTTLS only when the server offers
+it. The account and password therefore cross the network unencrypted; use it
+only on a network you trust.
+
+Reading continues from a recorded point. The first read names a start date;
+each `mail.fetch` returns at most `--limit` messages, oldest first, with the
+sender, recipients, subject, plain text body (HTML is turned into text) and the
+names, types and sizes of attachments. Nothing is recorded until `mail.commit`
+is called with the `next` fields of the reply, so a caller that fails half way
+receives the same messages again rather than skipping them.
+
+```bash
+turink-toys mail.fetch --since 2026-11-01 --json
+turink-toys mail.commit --uid-validity <uidValidity> --uid <uid> --date <date> --json
+turink-toys mail.fetch --json     # continues after the committed point
+```
+
+Sending takes the same account and password. `mail.send` sends plain text to
+`--to` and `--cc` addresses, optionally as a reply (`--in-reply-to` with the
+`messageId` from `mail.fetch`). The first call returns the whole message as a
+plan with a hash and sends nothing; the message goes out only when the same
+call is repeated with `--confirm` and that hash, so what a person approved is
+exactly what is sent. A copy is then added to the mailbox the server marks as
+Sent. Attachments are not supported, and the message body is never journalled.
+
+```bash
+turink-toys mail.send --to someone@example.com --subject "Hello" --text "Hi" --json
+turink-toys mail.send --to someone@example.com --subject "Hello" --text "Hi" --confirm sha256:… --json
+```
+
+### As an MCP server
+
+`turink-toys mcp` serves, over standard input and output, every task whose
+manifest sets `mcp: true`; today those are `mail.status`, `mail.fetch`,
+`mail.commit` and `mail.send`. A tool that needs confirmation, such as
+`mail_send`, answers its first call with the plan and takes the hash back in a
+`confirm` argument once the person approved it. Account setup is not a task and is not offered there. The agent
+client starts the server when it needs it, so nothing keeps running and no
+port is opened. Any client that takes a command can use it; the MCP screen of
+the window shows the line for Claude Code, Codex and Antigravity, and the
+`mcpServers` entry for clients configured by a settings file, such as Claude
+Desktop:
+
+```bash
+claude mcp add --scope user turink-toys -- turink-toys mcp
+codex mcp add turink-toys -- turink-toys mcp
+agy mcp add turink-toys turink-toys mcp
+```
+
+```json
+{ "mcpServers": { "turink-toys": { "command": "turink-toys", "args": ["mcp"] } } }
+```
 
 ## Desktop application
 

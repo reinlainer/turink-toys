@@ -14,6 +14,7 @@
       '<rect x="3" y="3" width="5.5" height="5.5" rx="1.4"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.4"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.4"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.4"/>',
     power:
       '<path d="M15.5 12.2A6.5 6.5 0 0 1 7.8 4.5a6.5 6.5 0 1 0 7.7 7.7z"/>',
+    mcp: '<path d="M7.5 2.5v4M12.5 2.5v4"/><path d="M5 6.5h10v2.5a5 5 0 0 1-10 0z"/><path d="M10 14v3.5"/>',
     other: '<circle cx="5" cy="10" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="15" cy="10" r="1.2"/>',
     activity: '<path d="M2.5 10h3l2-5 3.5 10 2-5h4.5"/>',
     sidebar: '<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/>',

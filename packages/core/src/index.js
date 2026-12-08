@@ -45,6 +45,10 @@ require('./tasks/clipboard/list');
 require('./tasks/clipboard/save');
 require('./tasks/clipboard/copy');
 require('./tasks/clipboard/collect');
+require('./tasks/mail/status');
+require('./tasks/mail/fetch');
+require('./tasks/mail/commit');
+require('./tasks/mail/send');
 
 module.exports = {
   registry: require('./kernel/registry'),
@@ -61,4 +65,11 @@ module.exports = {
   images: require('./tasks/images/formats'),
   // The window runs the collecting helper itself and needs to know where.
   clipboard: require('./tasks/clipboard/store'),
+  // The window enters the mail account itself rather than through a task, so
+  // the password never reaches the task kernel, the journal or an agent.
+  mail: {
+    keychain: require('./tasks/mail/keychain'),
+    client: require('./tasks/mail/client'),
+    smtp: require('./tasks/mail/smtp'),
+  },
 };
