@@ -384,3 +384,13 @@ test('a task that returns personal content is never journalled', async () => {
   assert.equal(outcome.result.secret, 'body text');
   assert.equal(journal.read(outcome.runId), null);
 });
+
+test('check names the first field that cannot be stored, as the window names it', () => {
+  const good = { server: 'mail.example.test', port: '143', user: 'me', password: 'pw', smtp: null };
+  assert.strictEqual(keychain.check(good), null);
+  assert.deepStrictEqual(keychain.check({ ...good, port: '0' }), { field: 'port', code: 'BAD_PORT' });
+  const smtp = { server: 'smtp.example.test', port: 25, from: 'me@example.test' };
+  assert.strictEqual(keychain.check({ ...good, smtp }), null);
+  assert.deepStrictEqual(keychain.check({ ...good, smtp: { ...smtp, from: 'nobody' } }), { field: 'from', code: 'BAD_FROM' });
+  assert.throws(() => keychain.save({ ...good, server: 'bad host' }), /server/);
+});
