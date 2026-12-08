@@ -6,6 +6,7 @@
 // newly added task reachable from the window before anyone designs for it.
 
 (function () {
+  const { statusLine } = window.TurinkDom;
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
 
   // While the helper is starting or waiting for permission the state changes
@@ -152,14 +153,6 @@
         .replace('{hour}', hour)
         .replace('{minute}', d.getMinutes())
         .replace('{mm}', String(d.getMinutes()).padStart(2, '0'));
-    }
-
-    function statusLine(kind, title, rest) {
-      const line = el('div', `status-line ${kind}`);
-      line.appendChild(el('span', 'status-dot'));
-      line.appendChild(el('strong', null, title));
-      if (rest) line.appendChild(el('span', 'muted', rest));
-      return line;
     }
 
     function targetRow() {

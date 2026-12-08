@@ -1,6 +1,7 @@
 'use strict';
 
 const { spawnSync } = require('child_process');
+const { isPort } = require('../../kernel/validate');
 
 // The mail account lives in the login keychain as one generic password item.
 // The account name is the item's account, the servers and the sending address
@@ -49,11 +50,6 @@ function isHost(value) {
   return typeof value === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(value);
 }
 
-function isPort(value) {
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 65535 && String(value).trim() === String(n);
-}
-
 // The keychain tool prints a secret it cannot show as ASCII in hex, which
 // would be indistinguishable from a password that looks like hex. IMAP
 // passwords are ASCII in practice, so anything else is refused when entered.
@@ -84,10 +80,8 @@ function describe() {
 
 // Returns the account with its password, or null when none is stored.
 function read() {
-  const meta = security(['find-generic-password', '-s', SERVICE]);
-  if (meta.status !== 0) return null;
-  const account = parseItem(meta.stdout);
-  if (!account) return { damaged: true };
+  const account = describe();
+  if (!account || account.damaged) return account;
   const secret = security(['find-generic-password', '-s', SERVICE, '-w']);
   if (secret.status !== 0) return { damaged: true };
   return { ...account, password: secret.stdout.replace(/\n$/, '') };
@@ -105,16 +99,25 @@ function remove() {
   return removed;
 }
 
+// The first field of an account that cannot be stored, as { field, code }
+// with the field named as the window's form names it, or null when every
+// field is acceptable. `smtp` is { server, port, from } or null.
+function check({ server, port, user, password, smtp = null }) {
+  if (!isHost(server)) return { field: 'server', code: 'BAD_SERVER' };
+  if (!isPort(port)) return { field: 'port', code: 'BAD_PORT' };
+  if (!isUser(user)) return { field: 'user', code: 'BAD_USER' };
+  if (!isPassword(password)) return { field: 'password', code: 'BAD_PASSWORD' };
+  if (smtp && !isHost(smtp.server)) return { field: 'smtpServer', code: 'BAD_SERVER' };
+  if (smtp && !isPort(smtp.port)) return { field: 'smtpPort', code: 'BAD_PORT' };
+  if (smtp && !isAddress(smtp.from)) return { field: 'from', code: 'BAD_FROM' };
+  return null;
+}
+
 // Replaces whatever is stored with this account. Returns true when written.
-// `smtp` is { server, port, from } when sending is set up, otherwise null.
-function save({ server, port, user, password, smtp = null }) {
-  if (!isHost(server)) throw new Error('server must be a host name or an IPv4 address');
-  if (!isPort(port)) throw new Error('port must be a number from 1 to 65535');
-  if (smtp && !isHost(smtp.server)) throw new Error('SMTP server must be a host name or an IPv4 address');
-  if (smtp && !isPort(smtp.port)) throw new Error('SMTP port must be a number from 1 to 65535');
-  if (smtp && !isAddress(smtp.from)) throw new Error('sending address must be an e-mail address');
-  if (!isUser(user)) throw new Error('account must be a single line');
-  if (!isPassword(password)) throw new Error('password must be printable ASCII');
+function save(account) {
+  const problem = check(account);
+  if (problem) throw new Error(`${problem.field} is not acceptable (${problem.code})`);
+  const { server, port, user, password, smtp = null } = account;
   remove();
   const line = [
     'add-generic-password',
@@ -128,4 +131,4 @@ function save({ server, port, user, password, smtp = null }) {
   return result.status === 0 && exists();
 }
 
-module.exports = { SERVICE, read, describe, exists, remove, save, parseItem, comment, isHost, isPort, isUser, isPassword, isAddress };
+module.exports = { read, describe, remove, save, check, parseItem, comment, isHost, isPort, isUser, isPassword, isAddress };

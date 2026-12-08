@@ -581,46 +581,27 @@ ipcMain.handle('mail:account', () => ({ account: core.mail.keychain.describe() }
 ipcMain.handle('mail:save', async (event, form) => {
   const { keychain, client, smtp } = core.mail;
   const text = (key) => String(form?.[key] ?? '').trim();
-  const server = text('server');
-  const port = text('port') || '143';
-  const user = text('user');
-  const password = String(form?.password ?? '');
-  if (!keychain.isHost(server)) return { ok: false, field: 'server', code: 'BAD_SERVER' };
-  if (!keychain.isPort(port)) return { ok: false, field: 'port', code: 'BAD_PORT' };
-  if (!keychain.isUser(user)) return { ok: false, field: 'user', code: 'BAD_USER' };
-  if (!keychain.isPassword(password)) return { ok: false, field: 'password', code: 'BAD_PASSWORD' };
   // Sending is optional: an empty SMTP server leaves it off.
-  let sending = null;
-  if (text('smtpServer')) {
-    const smtpPort = text('smtpPort') || '25';
-    if (!keychain.isHost(text('smtpServer'))) return { ok: false, field: 'smtpServer', code: 'BAD_SERVER' };
-    if (!keychain.isPort(smtpPort)) return { ok: false, field: 'smtpPort', code: 'BAD_PORT' };
-    if (!keychain.isAddress(text('from'))) return { ok: false, field: 'from', code: 'BAD_FROM' };
-    sending = { server: text('smtpServer'), port: Number(smtpPort), from: text('from') };
-  }
-  const account = { server, port: Number(port), user, password, smtp: sending };
+  const sending = text('smtpServer') ? { server: text('smtpServer'), port: text('smtpPort') || '25', from: text('from') } : null;
+  const account = { server: text('server'), port: text('port') || '143', user: text('user'), password: String(form?.password ?? ''), smtp: sending };
+  const problem = keychain.check(account);
+  if (problem) return { ok: false, ...problem };
+  account.port = Number(account.port);
+  if (sending) sending.port = Number(sending.port);
   if (form.skipCheck !== true) {
-    for (const [part, check] of [['imap', client.verify], ['smtp', sending && smtp.verify]]) {
-      if (!check) continue;
-      try {
-        await check(account, { timeout: 15000 });
-      } catch (err) {
-        const payload = err instanceof core.errors.TaskError ? err.toJSON() : { code: 'FAILED', message: err.message };
-        return { ok: false, part, code: payload.code, message: i18n.localizeError(payload, locale).message };
-      }
+    // Both servers are tried at once; when both fail, reading is reported.
+    const checks = [['imap', client.verify], ['smtp', sending && smtp.verify]].filter(([, check]) => check);
+    const outcomes = await Promise.allSettled(checks.map(([, check]) => check(account, { timeout: 15000 })));
+    const failed = outcomes.findIndex((outcome) => outcome.status === 'rejected');
+    if (failed >= 0) {
+      const payload = core.errors.toPayload(outcomes[failed].reason);
+      return { ok: false, part: checks[failed][0], code: payload.code, message: i18n.localizeError(payload, locale).message };
     }
   }
   return keychain.save(account) ? { ok: true } : { ok: false, code: 'NOT_SAVED' };
 });
 
 ipcMain.handle('mail:remove', () => ({ removed: core.mail.keychain.remove() }));
-
-// How an agent client starts the MCP server. A packaged app names its own
-// launcher, so it works whatever is on PATH.
-ipcMain.handle('mcp:server', () => ({
-  command: app.isPackaged ? path.join(process.resourcesPath, 'app', 'packages', 'cli', 'bin', 'turink-toys') : 'turink-toys',
-  args: ['mcp'],
-}));
 
 ipcMain.handle('shell:settings', (event, pane) => {
   if (Object.hasOwn(SETTINGS_PANES, pane)) shell.openExternal(SETTINGS_PANES[pane]);

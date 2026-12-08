@@ -306,20 +306,24 @@ manifest sets `mcp: true`; today those are `mail.status`, `mail.fetch`,
 `mail_send`, answers its first call with the plan and takes the hash back in a
 `confirm` argument once the person approved it. Account setup is not a task and is not offered there. The agent
 client starts the server when it needs it, so nothing keeps running and no
-port is opened. Any client that takes a command can use it; the MCP screen of
-the window shows the line for Claude Code, Codex and Antigravity, and the
-`mcpServers` entry for clients configured by a settings file, such as Claude
-Desktop:
+port is opened.
+
+The MCP screen of the window lists Claude Desktop, Claude Code, Codex and
+Antigravity with buttons that register Turink Toys with each one or remove it
+again. The same is available as tasks: `mcp.clients` reports where it is
+registered, `mcp.unregister` removes it, and `mcp.register` adds it, writing the `mcpServers` entry of Claude Desktop's
+settings file (which takes effect after Claude Desktop restarts) and using the
+`mcp add` command of the others. An entry pointing at another copy of the
+application is replaced. Only the installed application can register, since
+the launcher an agent starts lives inside it.
 
 ```bash
-claude mcp add --scope user turink-toys -- turink-toys mcp
-codex mcp add turink-toys -- turink-toys mcp
-agy mcp add turink-toys turink-toys mcp
+turink-toys mcp.clients
+turink-toys mcp.register claude-desktop
+turink-toys mcp.unregister codex
 ```
 
-```json
-{ "mcpServers": { "turink-toys": { "command": "turink-toys", "args": ["mcp"] } } }
-```
+Any other client that takes a command can be given `turink-toys mcp`.
 
 ## Desktop application
 

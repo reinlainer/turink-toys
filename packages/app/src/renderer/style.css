@@ -605,7 +605,7 @@ label.row.disabled:hover { background: none; }
 .setting-text { display: flex; flex-direction: column; gap: 6px; }
 .setting-text p { color: var(--ink-2); line-height: 1.6; max-width: 68ch; }
 .setting-text .setting-points { margin: 0; padding-left: 1.2em; color: var(--ink-2); line-height: 1.6; }
-.setting-text .warning { color: var(--warn); font-size: 12.5px; }
+.setting-text .warning, .mail-form .warning { color: var(--warn); font-size: 12.5px; }
 .setting-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* A macOS-style switch drawn on a plain checkbox, so it stays keyboard
    reachable and announces itself through role="switch". */
@@ -1219,11 +1219,24 @@ body.busy .action-bar .button.primary { pointer-events: none; opacity: 0.55; }
 .clip-bar .danger-text:not(:disabled) { color: var(--danger); }
 
 /* MCP screen */
-.command-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.command-text { flex: 1 1 360px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; user-select: all; }
+.client-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.client-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; }
+.client-row + .client-row, .client-note + .client-row { border-top: 1px solid var(--line); }
+.client-label { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.client-label strong { font-weight: 600; min-width: 128px; }
+.client-state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.client-state .status-dot { width: 7px; height: 7px; box-shadow: none; }
+.client-row.current .client-state { color: var(--accent-text); }
+.client-row.none .status-dot, .client-row.missing .status-dot { background: var(--line-strong); }
+.client-row.other .status-dot { background: var(--warn); }
+.client-row.other .client-state { color: var(--warn); }
+.client-row.missing { color: var(--ink-3); }
+.client-row.missing .client-state { color: var(--ink-3); }
+.client-row .button { min-width: 72px; justify-content: center; }
+.client-note { margin: 0; padding: 0 14px 10px; font-size: 12.5px; color: var(--accent-text); }
 .mcp-tool { display: flex; flex-direction: column; gap: 16px; }
 .mail-form { display: flex; flex-direction: column; gap: 12px; }
-.mail-form .warning { color: var(--warn); font-size: 12.5px; margin: 0; }
+.mail-form .warning { margin: 0; }
 .inline-field input[aria-invalid="true"] { border-color: var(--warn); }
 .account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .account-box { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }

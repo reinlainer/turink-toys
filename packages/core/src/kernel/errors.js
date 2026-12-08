@@ -45,6 +45,11 @@ const CODES = {
   MAIL_NO_START: EXIT.USAGE,
   MAIL_SEND_NOT_CONFIGURED: EXIT.FAILED,
   MAIL_SEND_REFUSED: EXIT.FAILED,
+  MCP_NOT_INSTALLED: EXIT.FAILED,
+  MCP_CLIENT_MISSING: EXIT.FAILED,
+  MCP_CLIENT_CONFIG_BROKEN: EXIT.FAILED,
+  MCP_REGISTER_FAILED: EXIT.FAILED,
+  MCP_UNREGISTER_FAILED: EXIT.FAILED,
 
   // Safety gates
   NEEDS_CONFIRM: EXIT.NEEDS_CONFIRM,
@@ -84,8 +89,14 @@ class TaskError extends Error {
   }
 }
 
+// What a front end reports for any failure: a TaskError as it describes
+// itself, anything else as a generic failure.
+function toPayload(err) {
+  return err instanceof TaskError ? err.toJSON() : { code: 'FAILED', message: err.message, retryable: false };
+}
+
 function fail(code, message, options) {
   throw new TaskError(code, message, options);
 }
 
-module.exports = { EXIT, CODES, TaskError, fail };
+module.exports = { EXIT, CODES, TaskError, fail, toPayload };

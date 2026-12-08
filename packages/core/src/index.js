@@ -49,9 +49,11 @@ require('./tasks/mail/status');
 require('./tasks/mail/fetch');
 require('./tasks/mail/commit');
 require('./tasks/mail/send');
+require('./tasks/mcp/tasks');
 
 module.exports = {
   registry: require('./kernel/registry'),
+  manifest: require('./kernel/manifest'),
   execute: require('./kernel/execute'),
   usage: require('./kernel/usage'),
   journal: require('./kernel/journal'),
