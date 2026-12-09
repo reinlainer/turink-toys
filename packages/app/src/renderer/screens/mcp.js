@@ -30,7 +30,7 @@
     mount(root, ctx) {
       const { el, s } = ctx;
       root.appendChild(ctx.header(s().nav.mcp, s().mcp.subtitle));
-      mountConnect(root, ctx);
+      const stopConnect = mountConnect(root, ctx);
 
       const tabs = el('div', 'segmented');
       const body = el('div', 'mcp-tool');
@@ -56,13 +56,19 @@
       }
 
       show();
-      this.unmount = () => cleanup && cleanup();
+      this.unmount = () => {
+        stopConnect();
+        if (cleanup) cleanup();
+      };
     },
   });
 
   // Each agent client on this Mac with its registration and buttons that make
   // it start this copy of Turink Toys or stop using it. The core edits the client's own
   // settings, so a person never has to find a file or type a command.
+  // Registrations live in each client's settings file and can change outside
+  // the app, so they are read again whenever the window comes back to the
+  // front. Returns the function that stops listening.
   function mountConnect(root, ctx) {
     const { el, s } = ctx;
     const t = () => s().mcp;
@@ -71,17 +77,26 @@
     let info = null;
     let working = null;
     const restart = new Set();
+    let stopped = false;
+    // Raised by every read and every change, so a read that a later read or a
+    // change overtook does not draw what it found.
+    let generation = 0;
 
     async function refresh() {
+      if (working !== null) return;
+      const ticket = ++generation;
       const outcome = await ctx.peek('mcp.clients');
+      if (stopped || ticket !== generation) return;
       if (outcome.ok) info = outcome.result;
       render();
     }
 
     async function change(taskId, client) {
       working = client.id;
+      generation++;
       render();
       const outcome = await ctx.run(taskId, { client: client.id }, { quiet: true });
+      if (stopped) return;
       working = null;
       // The task returns the client's new state, so only that row changes.
       if (outcome.ok) {
@@ -135,8 +150,13 @@
       card.appendChild(list);
     }
 
+    window.addEventListener('focus', refresh);
     render();
     refresh();
+    return () => {
+      stopped = true;
+      window.removeEventListener('focus', refresh);
+    };
   }
 
   // ------------------------------------------------------------------ mail
