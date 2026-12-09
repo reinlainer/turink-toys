@@ -100,13 +100,21 @@ async function parseMessage(source, meta = {}) {
     subject: parsed.subject ?? null,
     text: truncated ? full.slice(0, TEXT_LIMIT) : full,
     truncated,
-    attachments: (parsed.attachments || []).map((a) => ({
-      name: a.filename || null,
-      type: a.contentType || null,
-      size: a.size ?? null,
-      inline: a.contentDisposition === 'inline',
-    })),
+    attachments: listAttachments(parsed),
   };
+}
+
+// The attachments in the order the parser finds them, numbered from 1. The
+// same numbering picks one out in mail.attachment, so a caller can name an
+// attachment by the index mail.fetch showed.
+function listAttachments(parsed) {
+  return (parsed.attachments || []).map((a, i) => ({
+    index: i + 1,
+    name: a.filename || null,
+    type: a.contentType || null,
+    size: a.size ?? null,
+    inline: a.contentDisposition === 'inline',
+  }));
 }
 
 function dayOf(date) {
@@ -117,10 +125,10 @@ function dayOf(date) {
 // matches, it continues after that UID. Otherwise it searches by date: from
 // `since`, or from the point's date when the server renumbered the mailbox, in
 // which case messages at or before that date are dropped.
-async function readBatch(client, { mailbox, point, since, limit }) {
-  let lock;
+// Opens a mailbox with EXAMINE. The lock has to be released by the caller.
+async function examine(client, mailbox) {
   try {
-    lock = await client.getMailboxLock(mailbox, { readOnly: true });
+    return await client.getMailboxLock(mailbox, { readOnly: true });
   } catch (err) {
     if (err && (err.mailboxMissing || /NONEXISTENT|not exist|unknown mailbox/i.test(`${err.serverResponseCode || ''} ${err.responseText || err.message || ''}`))) {
       fail('MAIL_MAILBOX_MISSING', `The mailbox "${mailbox}" does not exist on the server.`, {
@@ -129,6 +137,10 @@ async function readBatch(client, { mailbox, point, since, limit }) {
     }
     explain(err);
   }
+}
+
+async function readBatch(client, { mailbox, point, since, limit }) {
+  const lock = await examine(client, mailbox);
   try {
     const uidValidity = String(client.mailbox.uidValidity);
     const continuing = point && !since && String(point.uidValidity) === uidValidity;
@@ -168,4 +180,40 @@ async function readBatch(client, { mailbox, point, since, limit }) {
   }
 }
 
-module.exports = { unreachable, open, verify, readBatch, parseMessage, TEXT_LIMIT };
+// One whole message with its attachments decoded, for taking one of them out.
+// The server's size of the message is asked first, so a message too large to
+// hold in memory is refused before any of it is downloaded.
+async function readMessage(client, { mailbox, uid, maxMessageBytes }) {
+  const lock = await examine(client, mailbox);
+  try {
+    const head = await client.fetchOne(String(uid), { uid: true, size: true }, { uid: true });
+    if (!head || head.uid !== uid) {
+      fail('MAIL_MESSAGE_MISSING', `There is no message with uid ${uid} in "${mailbox}".`, {
+        hint: 'Take the uid from a mail.fetch of the same mailbox.',
+      });
+    }
+    if (head.size > maxMessageBytes) {
+      fail('MAIL_ATTACHMENT_TOO_LARGE', `The message is ${head.size} bytes, more than the ${maxMessageBytes} bytes allowed for this call.`, {
+        hint: 'Raise --max-mb (at most 50) if the attachment is expected to be that large.',
+        details: { messageBytes: head.size, maxMessageBytes },
+      });
+    }
+    const whole = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
+    if (!whole || !whole.source) {
+      fail('MAIL_MESSAGE_MISSING', `The message with uid ${uid} could not be read from "${mailbox}".`, {
+        hint: 'Run mail.fetch again; the message may have been moved or deleted.',
+      });
+    }
+    const { simpleParser } = require('mailparser');
+    const parsed = await simpleParser(whole.source, { skipImageLinks: true, skipHtmlToText: true, skipTextToHtml: true, skipTextLinks: true });
+    const listed = listAttachments(parsed);
+    return {
+      uidValidity: String(client.mailbox.uidValidity),
+      attachments: listed.map((a, i) => ({ ...a, content: parsed.attachments[i].content })),
+    };
+  } finally {
+    lock.release();
+  }
+}
+
+module.exports = { unreachable, open, verify, readBatch, readMessage, parseMessage, TEXT_LIMIT };

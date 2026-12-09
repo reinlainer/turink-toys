@@ -23,7 +23,7 @@ register(
     title: 'Read mail',
     summary: 'Read the next messages of a mailbox without changing anything on the server',
     whenToUse:
-      'Reading new company mail. Continues after the point the last mail.commit recorded; the first time, pass --since. Returns at most --limit messages oldest first, with sender, recipients, subject, plain text body and the list of attachments (names, types and sizes only). Opens the mailbox read-only and leaves read marks untouched. Nothing is recorded until mail.commit is called with "next", so calling again before that returns the same messages.',
+      'Reading new company mail. Continues after the point the last mail.commit recorded; the first time, pass --since. Returns at most --limit messages oldest first, with sender, recipients, subject, plain text body and the list of attachments (index, name, type and size only; mail.attachment saves one). Opens the mailbox read-only and leaves read marks untouched. Nothing is recorded until mail.commit is called with "next", so calling again before that returns the same messages.',
     risk: 'read',
     cost: 'proportional',
     idempotent: true,

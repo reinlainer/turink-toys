@@ -15,7 +15,7 @@
     {
       id: 'mail',
       tab: (s) => s.mcp.mailTab,
-      tasks: ['mail.status', 'mail.fetch', 'mail.commit', 'mail.send'],
+      tasks: ['mail.status', 'mail.fetch', 'mail.commit', 'mail.send', 'mail.attachment'],
       mount: mountMail,
     },
   ];

@@ -55,4 +55,15 @@ function presentSend(result, t) {
   };
 }
 
-module.exports = { presentStatus, presentFetch, presentCommit, presentSend };
+function presentAttachment(result, t) {
+  if (!result || !result.path) return { rows: [], notes: [] };
+  return {
+    rows: [
+      row(t('result.mailAttachmentSaved', 'Saved to'), result.path, 'good'),
+      row(t('result.mailAttachmentSize', 'Size'), String(result.size)),
+    ],
+    notes: [],
+  };
+}
+
+module.exports = { presentStatus, presentFetch, presentCommit, presentSend, presentAttachment };

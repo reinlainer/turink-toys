@@ -76,6 +76,7 @@ application in place.
 | `mail.fetch` | Read the next messages of a mailbox without changing anything on the server |
 | `mail.commit` | Record that the messages a `mail.fetch` returned have been handled |
 | `mail.send` | Send a plain text message from the stored mail account |
+| `mail.attachment` | Save one attachment of one message to a file, without changing anything on the server |
 
 ### The archive problem
 
@@ -275,7 +276,7 @@ only on a network you trust.
 Reading continues from a recorded point. The first read names a start date;
 each `mail.fetch` returns at most `--limit` messages, oldest first, with the
 sender, recipients, subject, plain text body (HTML is turned into text) and the
-names, types and sizes of attachments. Nothing is recorded until `mail.commit`
+index, name, type and size of each attachment. Nothing is recorded until `mail.commit`
 is called with the `next` fields of the reply, so a caller that fails half way
 receives the same messages again rather than skipping them.
 
@@ -283,6 +284,22 @@ receives the same messages again rather than skipping them.
 turink-toys mail.fetch --since 2026-11-01 --json
 turink-toys mail.commit --uid-validity <uidValidity> --uid <uid> --date <date> --json
 turink-toys mail.fetch --json     # continues after the committed point
+```
+
+Attachments are listed, not downloaded, by `mail.fetch`. `mail.attachment`
+saves one of them: the message is named by its `uid` and the attachment by its
+`name` or its `index` in that list. It reads the message with `BODY.PEEK[]`
+from a mailbox opened with `EXAMINE`, so nothing on the server changes. The
+file goes to `turink-toys-mail` in the temporary folder, or to the folder
+given with `--output` (under the home directory). An existing file is never
+overwritten; the name gets `-2`, `-3` and so on instead. Path separators,
+colons, control characters and leading dots are taken out of the name. An
+attachment larger than `--max-mb` (25 by default, at most 50) is refused, and
+a message larger than three times that is refused before it is downloaded.
+
+```bash
+turink-toys mail.attachment --uid <uid> --name report.pdf --json
+turink-toys mail.attachment --uid <uid> --index 2 --output ~/Downloads --json
 ```
 
 Sending takes the same account and password. `mail.send` sends plain text to
@@ -302,7 +319,7 @@ turink-toys mail.send --to someone@example.com --subject "Hello" --text "Hi" --c
 
 `turink-toys mcp` serves, over standard input and output, every task whose
 manifest sets `mcp: true`; today those are `mail.status`, `mail.fetch`,
-`mail.commit` and `mail.send`. A tool that needs confirmation, such as
+`mail.commit`, `mail.send` and `mail.attachment`. A tool that needs confirmation, such as
 `mail_send`, answers its first call with the plan and takes the hash back in a
 `confirm` argument once the person approved it. Account setup is not a task and is not offered there. The agent
 client starts the server when it needs it, so nothing keeps running and no

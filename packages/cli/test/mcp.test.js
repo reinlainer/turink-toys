@@ -40,7 +40,7 @@ test('the server introduces itself and lists only the tasks that opt in', async 
   assert.ok(init.result.capabilities.tools);
 
   const names = list.result.tools.map((t) => t.name);
-  assert.deepEqual(names, ['mail_commit', 'mail_fetch', 'mail_send', 'mail_status']);
+  assert.deepEqual(names, ['mail_attachment', 'mail_commit', 'mail_fetch', 'mail_send', 'mail_status']);
   assert.ok(!names.some((n) => /apps|disk|tunnel|setup/.test(n)), 'only tasks that opt in are offered');
   const fetch = list.result.tools.find((t) => t.name === 'mail_fetch');
   assert.equal(fetch.inputSchema.type, 'object');
@@ -48,6 +48,10 @@ test('the server introduces itself and lists only the tasks that opt in', async 
   assert.equal(fetch.annotations.readOnlyHint, true);
   const commit = list.result.tools.find((t) => t.name === 'mail_commit');
   assert.deepEqual(commit.inputSchema.required, ['uidValidity', 'uid', 'date']);
+  const attachment = list.result.tools.find((t) => t.name === 'mail_attachment');
+  assert.deepEqual(attachment.inputSchema.required, ['uid']);
+  assert.deepEqual(Object.keys(attachment.inputSchema.properties).sort(), ['index', 'mailbox', 'maxMb', 'name', 'output', 'uid']);
+  assert.equal(attachment.annotations.readOnlyHint, false);
 });
 
 test('a tool call runs the task and a failure comes back as a tool error', async () => {
