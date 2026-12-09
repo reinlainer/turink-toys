@@ -619,6 +619,8 @@ module.exports = {
     mailSent: '보낸 수신자',
     mailRejected: '거부된 수신자',
     mailSentCopy: '사본을 둔 메일함',
+    mailAttachmentSaved: '저장한 경로',
+    mailAttachmentSize: '파일 크기',
     mcpCurrent: '등록됨',
     mcpNone: '등록 안 됨',
     mcpOther: '다른 Turink Toys로 등록됨',
@@ -751,6 +753,22 @@ module.exports = {
     MAIL_SEND_REFUSED: {
       message: '메일 서버가 메일을 거부했습니다.',
       hint: '받는 사람을 확인하십시오. 메일은 보내지 않았습니다.',
+    },
+    MAIL_MESSAGE_MISSING: {
+      message: '메일함에 해당 메일이 없습니다.',
+      hint: '같은 메일함을 mail.fetch로 읽어 받은 uid를 지정하십시오.',
+    },
+    MAIL_ATTACHMENT_MISSING: {
+      message: '메일에 해당 첨부 파일이 없습니다.',
+      hint: 'details에 있는 첨부 목록의 이름이나 순번을 지정하십시오.',
+    },
+    MAIL_ATTACHMENT_AMBIGUOUS: {
+      message: '같은 이름의 첨부 파일이 여러 개 있습니다.',
+      hint: '--name 대신 details에 있는 순번을 --index로 지정하십시오.',
+    },
+    MAIL_ATTACHMENT_TOO_LARGE: {
+      message: '첨부 파일이나 메일이 크기 한도를 넘습니다.',
+      hint: '받아야 하는 파일이면 --max-mb를 올려 다시 실행하십시오(최대 50).',
     },
     MCP_NOT_INSTALLED: {
       message: '응용 프로그램 폴더에 설치한 Turink Toys가 아니어서 등록할 수 없습니다.',
@@ -914,7 +932,7 @@ module.exports = {
       title: '메일 읽기',
       summary: '서버의 상태를 바꾸지 않고 메일함의 다음 메일 읽기',
       whenToUse:
-        '새로 받은 회사 메일을 읽을 때 사용합니다. 마지막 mail.commit이 기록한 지점 다음부터 읽으며, 처음에는 --since를 지정해야 합니다. 오래된 메일부터 최대 --limit개를 보낸 사람, 받는 사람, 제목, 텍스트 본문, 첨부 목록(이름, 형식, 크기)과 함께 반환합니다. 메일함을 읽기 전용으로 열고 읽음 표시를 바꾸지 않습니다. next의 값으로 mail.commit을 실행하기 전에는 아무것도 기록하지 않으므로 다시 실행하면 같은 메일을 반환합니다.',
+        '새로 받은 회사 메일을 읽을 때 사용합니다. 마지막 mail.commit이 기록한 지점 다음부터 읽으며, 처음에는 --since를 지정해야 합니다. 오래된 메일부터 최대 --limit개를 보낸 사람, 받는 사람, 제목, 텍스트 본문, 첨부 목록(순번, 이름, 형식, 크기. 내용은 mail.attachment로 저장)과 함께 반환합니다. 메일함을 읽기 전용으로 열고 읽음 표시를 바꾸지 않습니다. next의 값으로 mail.commit을 실행하기 전에는 아무것도 기록하지 않으므로 다시 실행하면 같은 메일을 반환합니다.',
       input: {
         since: { label: '읽기 시작 날짜', description: '기록된 지점 대신 이 날짜(YYYY-MM-DD) 이후에 받은 메일부터 읽습니다. 처음 읽을 때는 필수입니다.' },
         limit: { label: '한 번에 읽을 메일 수', description: '한 번 실행할 때 반환할 최대 메일 수입니다.' },
@@ -946,6 +964,21 @@ module.exports = {
         subject: { label: '제목', description: '메일 제목입니다.' },
         text: { label: '본문', description: '텍스트 본문입니다.' },
         inReplyTo: { label: '답장할 메일', description: '답장할 메일의 messageId(mail.fetch가 반환한 값)입니다. 같은 대화로 묶입니다.' },
+      },
+    },
+
+    'mail.attachment': {
+      title: '메일 첨부 파일 저장',
+      summary: '서버의 상태를 바꾸지 않고 메일 하나의 첨부 파일 하나를 저장',
+      whenToUse:
+        'mail.fetch가 보여 준 첨부 파일의 내용이 필요할 때 사용합니다. 메일은 uid로, 첨부 파일은 이름이나 첨부 목록의 순번으로 지정하며 지정한 첨부 파일 하나만 저장합니다. --output으로 홈 폴더 아래의 다른 폴더를 지정하지 않으면 임시 폴더 안의 폴더에 저장합니다. 같은 이름의 파일이 있으면 덮어쓰지 않고 이름에 번호를 붙이며 저장한 경로를 반환합니다. 메일함을 읽기 전용으로 열고 읽음 표시를 바꾸지 않습니다.',
+      input: {
+        uid: { label: '메일', description: 'mail.fetch가 반환한 메일의 uid입니다.' },
+        name: { label: '첨부 파일 이름', description: 'mail.fetch의 첨부 목록에 있는 이름입니다. 이름과 순번 중 하나만 지정합니다.' },
+        index: { label: '첨부 파일 순번', description: 'mail.fetch의 첨부 목록에서 1부터 센 순번입니다. 이름과 순번 중 하나만 지정합니다.' },
+        mailbox: { label: '메일함', description: '메일이 있는 메일함입니다.' },
+        output: { label: '저장할 폴더', description: '파일을 저장할 홈 폴더 아래의 폴더입니다. 없으면 만듭니다. 지정하지 않으면 임시 폴더 안의 폴더에 저장합니다.' },
+        maxMb: { label: '크기 한도(MB)', description: '저장할 수 있는 첨부 파일의 최대 크기(MB)입니다.' },
       },
     },
 

@@ -49,6 +49,7 @@ require('./tasks/mail/status');
 require('./tasks/mail/fetch');
 require('./tasks/mail/commit');
 require('./tasks/mail/send');
+require('./tasks/mail/attachment');
 require('./tasks/mcp/tasks');
 
 module.exports = {

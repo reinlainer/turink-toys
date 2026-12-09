@@ -2,36 +2,18 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const net = require('net');
 const path = require('path');
-const iconv = require('iconv-lite');
 
 require('../src/index');
 const keychain = require('../src/tasks/mail/keychain');
 const cursor = require('../src/tasks/mail/cursor');
 const client = require('../src/tasks/mail/client');
 const { tempDir } = require('./temp');
+const { UIDVALIDITY, CRLF, b64, qp, message, fakeServer: serve, withServer: withFake, assertReadOnly } = require('./fake-imap');
 
 // Nothing here touches the real keychain or a real mail server. Reading is
 // checked against a small IMAP server that records every command it receives,
 // which is what shows the mailbox is never changed.
-
-const UIDVALIDITY = '1700000000';
-const CRLF = '\r\n';
-
-function b64(text, charset = 'utf-8') {
-  return iconv.encode(text, charset).toString('base64');
-}
-
-function qp(text, charset) {
-  return [...iconv.encode(text, charset)]
-    .map((byte) => (byte >= 33 && byte <= 126 && byte !== 61 ? String.fromCharCode(byte) : `=${byte.toString(16).toUpperCase().padStart(2, '0')}`))
-    .join('');
-}
-
-function message(headers, body) {
-  return [...headers, '', body, ''].join(CRLF);
-}
 
 const MESSAGES = [
   {
@@ -115,114 +97,8 @@ const MESSAGES = [
   },
 ];
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function dayOf(imapDate) {
-  const m = /^(\d{1,2})-(\w{3})-(\d{4})/.exec(imapDate);
-  return Date.UTC(+m[3], MONTHS.indexOf(m[2]), +m[1]);
-}
-
-// Just enough IMAP4rev1 for the client: no TLS, no STARTTLS, LOGIN only.
-function fakeServer({ uidValidity = UIDVALIDITY } = {}) {
-  const commands = [];
-  const server = net.createServer((socket) => {
-    socket.write('* OK [CAPABILITY IMAP4rev1] fake ready' + CRLF);
-    let buffer = '';
-    socket.on('data', (chunk) => {
-      buffer += chunk.toString('utf8');
-      let index;
-      while ((index = buffer.indexOf(CRLF)) !== -1) {
-        const line = buffer.slice(0, index);
-        buffer = buffer.slice(index + 2);
-        respond(socket, line);
-      }
-    });
-    socket.on('error', () => {});
-  });
-
-  function respond(socket, line) {
-    const [tag, ...rest] = line.split(' ');
-    const text = rest.join(' ');
-    const verb = (rest[0] === 'UID' ? `UID ${rest[1]}` : rest[0] || '').toUpperCase();
-    commands.push(verb === 'LOGIN' ? 'LOGIN' : text);
-    const ok = (what = 'done') => socket.write(`${tag} OK ${what}${CRLF}`);
-
-    switch (verb) {
-      case 'CAPABILITY':
-        socket.write('* CAPABILITY IMAP4rev1' + CRLF);
-        return ok();
-      case 'LOGIN':
-        return rest[2] === '"wrong"' || rest[2] === 'wrong' ? socket.write(`${tag} NO [AUTHENTICATIONFAILED] bad${CRLF}`) : ok();
-      case 'EXAMINE':
-      case 'SELECT':
-        socket.write(`* ${MESSAGES.length} EXISTS${CRLF}* 0 RECENT${CRLF}* FLAGS (\\Seen)${CRLF}`);
-        socket.write(`* OK [UIDVALIDITY ${uidValidity}] ok${CRLF}* OK [UIDNEXT ${MESSAGES.length + 1}] ok${CRLF}`);
-        return ok(verb === 'EXAMINE' ? '[READ-ONLY] examined' : '[READ-WRITE] selected');
-      case 'UID SEARCH': {
-        let found = [];
-        const range = /UID (\d+):\*/i.exec(text);
-        const since = /SINCE (\S+)/i.exec(text);
-        if (range) {
-          found = MESSAGES.filter((m) => m.uid >= +range[1]).map((m) => m.uid);
-          // "n:*" always includes the highest UID, as a real server does.
-          if (found.length === 0) found = [MESSAGES[MESSAGES.length - 1].uid];
-        } else if (since) {
-          found = MESSAGES.filter((m) => dayOf(m.internal) >= dayOf(since[1].replace(/"/g, ''))).map((m) => m.uid);
-        }
-        socket.write(`* SEARCH${found.map((u) => ' ' + u).join('')}${CRLF}`);
-        return ok();
-      }
-      case 'UID FETCH': {
-        const set = rest[2].split(',').flatMap((part) => {
-          const [a, b] = part.split(':').map(Number);
-          return b ? MESSAGES.filter((m) => m.uid >= a && m.uid <= b).map((m) => m.uid) : [a];
-        });
-        for (const uid of set) {
-          const m = MESSAGES.find((x) => x.uid === uid);
-          if (!m) continue;
-          const bytes = Buffer.from(m.source, 'utf8');
-          socket.write(`* ${uid} FETCH (UID ${uid} INTERNALDATE "${m.internal}" BODY[] {${bytes.length}}${CRLF}`);
-          socket.write(bytes);
-          socket.write(`)${CRLF}`);
-        }
-        return ok();
-      }
-      case 'LOGOUT':
-        socket.write('* BYE bye' + CRLF);
-        ok();
-        return socket.end();
-      default:
-        return ok();
-    }
-  }
-
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port, commands, close: () => server.close() }));
-  });
-}
-
-async function withServer(options, fn) {
-  const server = await fakeServer(options);
-  const imap = await client.open({ server: '127.0.0.1', port: server.port, user: 'me', password: 'secret' }, { timeout: 5000 });
-  try {
-    return await fn(imap, server);
-  } finally {
-    await imap.logout().catch(() => {});
-    server.close();
-  }
-}
-
-// Commands that would change a mailbox or a message.
-const CHANGING = /^(SELECT|STORE|UID STORE|EXPUNGE|UID EXPUNGE|COPY|UID COPY|MOVE|UID MOVE|APPEND|DELETE|RENAME|CREATE|SUBSCRIBE)\b/i;
-
-function assertReadOnly(commands) {
-  for (const command of commands) assert.ok(!CHANGING.test(command), `changing command sent: ${command}`);
-  assert.ok(commands.some((c) => /^EXAMINE /i.test(c)), 'mailbox was not opened with EXAMINE');
-  for (const fetch of commands.filter((c) => /^UID FETCH/i.test(c))) {
-    assert.ok(/BODY\.PEEK\[/i.test(fetch), `fetch without PEEK: ${fetch}`);
-    assert.ok(!/(^|[^.])BODY\[/i.test(fetch.replace(/BODY\.PEEK\[/gi, '')), `fetch would set \\Seen: ${fetch}`);
-  }
-}
+const fakeServer = (options = {}) => serve({ messages: MESSAGES, ...options });
+const withServer = (options, fn) => withFake({ messages: MESSAGES, ...options }, fn);
 
 test('the first read starts at the given date, oldest first, and decodes Korean text', async () => {
   await withServer({}, async (imap, server) => {
