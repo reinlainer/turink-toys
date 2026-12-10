@@ -58,6 +58,7 @@ module.exports = {
     view: '보기',
     hideSidebar: '사이드바 가리기',
     showSidebar: '사이드바 보기',
+    settings: '설정…',
   },
 
   // Window text. Mirrors packages/app/src/strings.js; anything left out falls
@@ -106,6 +107,7 @@ module.exports = {
       clipboard: '클립보드',
       mcp: 'MCP',
       other: '기타',
+      settings: '설정',
     },
 
     activity: {
@@ -268,6 +270,23 @@ module.exports = {
       lidActive: '{time}까지 사용 중',
       lidActiveNoRestore: '사용 중(자동 복원 예약 없음)',
       lidWarning: '과열될 수 있으므로 사용 중에는 가방 등 통풍이 되지 않는 곳에 넣지 마십시오.',
+      lidAccessLabel: '암호 없이 켜고 끄기 설정',
+      lidAccessOff: '켜고 끌 때마다 Mac 관리자 암호를 입력해야 합니다.',
+      lidAccessOn: 'Mac 관리자 암호 없이 켜고 끕니다.',
+      lidAccessBroken: '암호 없이 켜고 끄는 설정의 일부가 없거나 손상되어 Mac 관리자 암호를 요청합니다.',
+      lidAccessGrant: '암호 없이 켜고 끄기',
+      lidAccessRepair: '다시 설정',
+      lidAccessRevoke: '해제',
+      lidAccessAskTitle: '다음부터 암호 없이 켜고 끄겠습니까?',
+      lidAccessAskBody: 'Mac 관리자 암호를 한 번 입력하면 이후에는 이 설정을 켜고 끌 때 암호를 묻지 않습니다.',
+      lidAccessScope: '허용 범위: 현재 사용자 계정에서 이 설정을 켜고 끄는 명령만 허용\n그 밖의 관리자 작업: 지금처럼 암호 요청\n주의: 이 Mac의 다른 프로그램도 이 설정은 암호 없이 변경 가능\n자동 복원: 앱을 종료하거나 Mac을 재시동해도 동작\n해제: 이 화면의 「해제」에서 언제든 가능',
+      lidAccessRemember: '다음부터 암호 묻지 않기',
+      lidAccessContinue: '계속',
+      lidAccessGrantTitle: '암호 없이 켜고 끄도록 설정하겠습니까?',
+      lidAccessGrantOk: '설정',
+      lidAccessRevokeTitle: '암호 없이 켜고 끄기를 해제하겠습니까?',
+      lidAccessRevokeBody: '해제하면 이 설정을 켜고 끌 때마다 Mac 관리자 암호를 다시 요청합니다. 해제할 때도 Mac 관리자 암호를 한 번 입력해야 합니다. 예약된 자동 복원은 그대로 유지됩니다.',
+      lidAccessRevokeOk: '해제',
       duration: '적용 시간',
     },
 
@@ -576,6 +595,25 @@ module.exports = {
       mailRemoveBody: '이 Mac에 저장한 계정과 암호를 삭제합니다.',
       mailRemoveOk: '삭제',
     },
+
+    settings: {
+      subtitle: '앱을 여는 방식과 사이드바, 메뉴 막대 메뉴에 표시할 항목을 설정합니다.',
+      general: '일반',
+      sidebarTitle: '사이드바',
+      sidebarHint: '행을 드래그하거나 ⌥↑, ⌥↓ 키를 눌러 순서를 변경할 수 있습니다. 순서를 변경한 뒤 새로 추가되는 화면은 맨 끝에 표시됩니다. 설정은 항상 맨 아래에 표시됩니다.',
+      sidebarReset: '기본 순서로 되돌리기',
+      trayTitle: '메뉴 막대 메뉴',
+      trayHint: '메뉴 막대 아이콘을 클릭하면 표시되는 메뉴입니다. 행을 드래그하거나 ⌥↑, ⌥↓ 키를 눌러 순서를 변경할 수 있습니다.',
+      trayReset: '기본 구성으로 되돌리기',
+      trayScreen: '화면 열기',
+      trayFolders: '저장한 폴더 목록(하위 메뉴)',
+      trayTunnel: '연결 상태와 켜고 끄기(하위 메뉴)',
+      trayTunnelMissing: '프록시 터널을 설치하면 표시됩니다.',
+      trayRemove: '메뉴에서 {name} 제거',
+      trayAdd: '추가',
+      trayEmpty: '메뉴에 추가한 항목이 없습니다. 추가 버튼을 클릭하여 항목을 선택하십시오.',
+      trayFixed: '앱 열기, 설정, 종료 항목은 항상 맨 아래에 표시됩니다.',
+    },
   },
 
   // Notification Center messages when folders are added from the menu bar.
@@ -701,6 +739,11 @@ module.exports = {
     until: '해제 예정 시각',
     keepAwakeNote: '디스플레이를 닫으면 잠자기 상태로 전환됩니다. 디스플레이를 닫은 상태에서도 잠자기 상태로 전환되지 않게 하려면 power.lid(디스플레이를 닫은 상태에서 잠자기 방지)를 사용하십시오.',
     lidWarning: '디스플레이를 닫아도 잠자기 상태로 전환되지 않습니다. 자동 복원되기 전에는 Mac을 가방 등 통풍이 되지 않는 곳에 넣지 마십시오.',
+    lidAccess: '암호 없이 켜고 끄기',
+    lidAccessGranted: '허용',
+    lidAccessNone: '허용 안 함',
+    lidAccessBroken: '일부 없음(암호 요청)',
+    lidAccessScope: '이 설정을 켜고 끄는 명령만 암호 없이 실행합니다.',
     wheelDirection: '마우스 휠',
     wheelReversed: '반전',
     wheelSystem: '시스템 설정 따름',
@@ -1126,7 +1169,7 @@ module.exports = {
       title: '디스플레이를 닫은 상태에서 잠자기 방지',
       summary: '디스플레이를 닫아도 잠자기 상태로 전환되지 않도록 설정',
       whenToUse:
-        '디스플레이를 닫은 상태에서 시간이 오래 걸리는 작업을 진행할 때 사용합니다. 전원 어댑터와 배터리 중 어느 전원을 사용하든 같은 방식으로 적용됩니다. 관리자 권한이 필요합니다.',
+        '디스플레이를 닫은 상태에서 시간이 오래 걸리는 작업을 진행할 때 사용합니다. 전원 어댑터와 배터리 중 어느 전원을 사용하든 같은 방식으로 적용됩니다. 관리자 권한이 필요합니다. sudo로 실행하거나 power.lid-access로 한 번 허용하면 이후에는 sudo 없이 실행할 수 있어 에이전트도 사용 가능합니다. 허용 여부는 power.status로 확인합니다.',
       input: {
         sleep: {
           label: '디스플레이를 닫을 때',
@@ -1137,6 +1180,17 @@ module.exports = {
           description:
             '지정한 시간이 지나면 기존 설정으로 자동 복원됩니다. 잠자기 방지 상태에서 Mac을 가방 등에 넣으면 과열될 수 있으므로 이 시간 제한은 항상 적용됩니다.',
         },
+      },
+    },
+
+    'power.lid-access': {
+      title: '암호 없이 켜고 끄기 설정',
+      summary: '디스플레이를 닫은 상태의 잠자기 방지를 Mac 관리자 암호 없이 켜고 끄도록 허용하거나 해제',
+      whenToUse:
+        'power.lid가 Mac 관리자 암호를 묻지 않도록 한 번 설정하거나 그 설정을 해제할 때 사용합니다. 허용하면 이 사용자 계정은 "pmset -a disablesleep 0"과 "pmset -a disablesleep 1" 두 명령만 암호 없이 root 권한으로 실행할 수 있습니다. 이 작업 자체에 관리자 권한이 필요하므로 에이전트 혼자서는 완료할 수 없습니다.',
+      input: {
+        action: { label: '작업', description: 'grant는 허용하고 revoke는 해제합니다.' },
+        owner: { label: '사용자', description: '허용할 사용자의 ID입니다. 지정하지 않으면 sudo를 실행한 사용자로 설정합니다.' },
       },
     },
 

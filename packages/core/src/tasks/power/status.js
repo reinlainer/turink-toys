@@ -3,6 +3,7 @@
 const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const pmset = require('./pmset');
+const lidAccess = require('./lid-access');
 const { row } = require('../../kernel/present');
 
 // macOS does not sleep the system while the display is on, so a sleep timer
@@ -34,6 +35,10 @@ register(
         lidSleepDisabled: { type: 'boolean', description: 'Whether closing the lid still sleeps.' },
         powerSource: { type: 'string', description: 'Power source in use: ac or battery. The sleep and display values belong to it.' },
         lidRestoreAt: { type: 'string', description: 'When lid sleep returns automatically, if scheduled.' },
+        lidAccess: {
+          type: 'string',
+          description: 'Whether power.lid runs without a password: granted, none, or broken when only part of the access is in place.',
+        },
         keepAwake: { type: 'object', description: 'Active idle-sleep suppression, if any.' },
       },
     },
@@ -54,6 +59,15 @@ register(
           result.lidRestoreAt
             ? row(t('result.restoresAt', 'Sleep returns at'), new Date(result.lidRestoreAt).toLocaleString())
             : null,
+          row(
+            t('result.lidAccess', 'Lid setting without a password'),
+            result.lidAccess === 'granted'
+              ? t('result.lidAccessGranted', 'Allowed')
+              : result.lidAccess === 'broken'
+                ? t('result.lidAccessBroken', 'Partly in place, so the password is asked')
+                : t('result.lidAccessNone', 'Not allowed'),
+            result.lidAccess === 'broken' ? 'warn' : null
+          ),
           result.powerSource
             ? row(
                 t('result.powerSource', 'Power source'),
@@ -85,11 +99,13 @@ register(
     async execute() {
       const settings = await pmset.readSettings();
       const keepAwake = pmset.readKeepAwake();
+      const lidRestoreAt = lidAccess.pendingRestore();
 
       return {
         lidSleepDisabled: settings.lidSleepDisabled,
-        lidRestoreScheduled: pmset.restoreScheduled(),
-        lidRestoreAt: pmset.scheduledRestore(),
+        lidRestoreScheduled: Boolean(lidRestoreAt),
+        lidRestoreAt,
+        lidAccess: lidAccess.state(),
         powerSource: settings.powerSource,
         displaySleepMinutes: settings.displaySleepMinutes,
         systemSleepMinutes: settings.systemSleepMinutes,

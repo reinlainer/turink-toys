@@ -2,7 +2,8 @@
 
 // The current power state and the two ways of changing it. Keeping the Mac
 // awake with the lid open needs no rights; with the lid closed it changes a
-// system setting, so it goes through the macOS administrator prompt.
+// system setting. That goes through the macOS administrator prompt until the
+// person allows switching it without the password, once, under that prompt.
 
 (function () {
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
@@ -12,6 +13,26 @@
   const DURATION_CHOICES = [60, 120, 240, 480, 720];
   // The same starting choice for both, matching the tasks' own defaults.
   const DEFAULT_MINUTES = 120;
+  // Someone who chose to keep entering the password is not asked again on
+  // every switch. The card's own link still offers the access.
+  const DECLINED_KEY = 'power.lidAccessDeclined';
+  const declined = {
+    get() {
+      try {
+        return localStorage.getItem(DECLINED_KEY) === '1';
+      } catch {
+        return false;
+      }
+    },
+    set(value) {
+      try {
+        if (value) localStorage.setItem(DECLINED_KEY, '1');
+        else localStorage.removeItem(DECLINED_KEY);
+      } catch {
+        // Storage unavailable: the question is asked again next time.
+      }
+    },
+  };
 
   screens.push({
     id: 'power',
@@ -117,7 +138,88 @@
         return group;
       }
 
-      function settingCard(card, { title, points, warning, active, activeText, values, chosen, onPick, onStart, onStop }) {
+      // What allowing the switch without a password does, shown before the
+      // administrator prompt that sets it up.
+      function accessScope() {
+        const list = el('ul', 'access-scope');
+        for (const line of t().lidAccessScope.split('\n').filter(Boolean)) list.appendChild(el('li', null, line));
+        return list;
+      }
+
+      async function grantAccess() {
+        const outcome = await ctx.runElevated('power.lid-access', { action: 'grant' }, t().lidAccessLabel);
+        if (outcome.ok) declined.set(false);
+        return outcome.ok;
+      }
+
+      // Switches the lid setting. Without the access the first switch asks
+      // whether to set it up, so the one password prompt covers both.
+      async function switchLid(input) {
+        const st = state.status || {};
+        if (st.lidAccess !== 'granted' && !declined.get()) {
+          const body = el('div');
+          body.appendChild(accessScope());
+          const remember = el('label', 'check');
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.checked = true;
+          remember.append(box, el('span', null, t().lidAccessRemember));
+          body.appendChild(remember);
+          const ok = await ctx.sheet.open({
+            title: t().lidAccessAskTitle,
+            message: t().lidAccessAskBody,
+            body,
+            accept: t().lidAccessContinue,
+          });
+          if (!ok) return refresh();
+          if (box.checked) {
+            if (!(await grantAccess())) return refresh();
+          } else {
+            declined.set(true);
+          }
+        }
+        await ctx.runElevated('power.lid', input, t().lidLabel);
+        return refresh();
+      }
+
+      // The line under the lid card that says whether switching asks for the
+      // password, with the way to change that.
+      function accessLine(st) {
+        const line = el('div', 'setting-access');
+        const access = st.lidAccess || 'none';
+        line.appendChild(
+          el('span', access === 'broken' ? 'warn-text' : 'muted', access === 'granted' ? t().lidAccessOn : access === 'broken' ? t().lidAccessBroken : t().lidAccessOff)
+        );
+        const action = el('button', 'text-button', access === 'granted' ? t().lidAccessRevoke : access === 'broken' ? t().lidAccessRepair : t().lidAccessGrant);
+        action.type = 'button';
+        action.addEventListener('click', async () => {
+          if (access === 'granted') {
+            const ok = await ctx.sheet.open({
+              title: t().lidAccessRevokeTitle,
+              message: t().lidAccessRevokeBody,
+              accept: t().lidAccessRevokeOk,
+            });
+            if (!ok) return;
+            action.disabled = true;
+            await ctx.runElevated('power.lid-access', { action: 'revoke' }, t().lidAccessLabel);
+          } else {
+            const ok = await ctx.sheet.open({
+              title: t().lidAccessGrantTitle,
+              message: t().lidAccessAskBody,
+              body: accessScope(),
+              accept: t().lidAccessGrantOk,
+            });
+            if (!ok) return;
+            action.disabled = true;
+            await grantAccess();
+          }
+          refresh();
+        });
+        line.appendChild(action);
+        return line;
+      }
+
+      function settingCard(card, { title, points, warning, active, activeText, values, chosen, onPick, onStart, onStop, foot }) {
         card.textContent = '';
         card.classList.toggle('active', active);
         const head = el('div', 'setting-head');
@@ -159,6 +261,7 @@
           controls.appendChild(choices(values, chosen, onPick));
         }
         card.appendChild(controls);
+        if (foot) card.appendChild(foot);
       }
 
       function render() {
@@ -198,14 +301,9 @@
             state.lidMinutes = value;
             render();
           },
-          onStart: async () => {
-            await ctx.runElevated('power.lid', { sleep: 'off', minutes: state.lidMinutes }, t().lidLabel);
-            refresh();
-          },
-          onStop: async () => {
-            await ctx.runElevated('power.lid', { sleep: 'on' }, t().lidLabel);
-            refresh();
-          },
+          onStart: () => switchLid({ sleep: 'off', minutes: state.lidMinutes }),
+          onStop: () => switchLid({ sleep: 'on' }),
+          foot: state.status ? accessLine(st) : null,
         });
       }
 

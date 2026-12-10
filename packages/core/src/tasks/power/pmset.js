@@ -5,6 +5,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
 const { dirs } = require('../../kernel/paths');
+const { sudoWithoutPassword } = require('../../kernel/privilege');
 
 const exec = promisify(execFile);
 
@@ -47,8 +48,12 @@ async function readSettings() {
   };
 }
 
-async function setLidSleepDisabled(value) {
-  await exec(PMSET, ['-a', 'disablesleep', value ? '1' : '0']);
+// Root runs pmset itself. Anyone else goes through sudo without a password,
+// which only works for these exact arguments once power.lid-access is granted.
+async function setLidSleepDisabled(value, { withoutPassword = false } = {}) {
+  const args = ['-a', 'disablesleep', value ? '1' : '0'];
+  if (withoutPassword) await sudoWithoutPassword('power', PMSET, args);
+  else await exec(PMSET, args);
   const after = await readSettings();
   return after.lidSleepDisabled === value;
 }
@@ -132,10 +137,6 @@ function scheduledRestore() {
   }
 }
 
-function restoreScheduled() {
-  return fs.existsSync(DAEMON_PLIST);
-}
-
 // The state file records a process id, and a reboot can hand that id to an
 // unrelated process. A suppression counts as active only before its expiry and
 // while that id still belongs to caffeinate.
@@ -173,7 +174,6 @@ module.exports = {
   setLidSleepDisabled,
   scheduleRestore,
   cancelRestore,
-  restoreScheduled,
   scheduledRestore,
   readKeepAwake,
   writeKeepAwake,

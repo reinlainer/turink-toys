@@ -12,6 +12,7 @@ require('./tasks/disk/clean');
 require('./tasks/disk/restore');
 require('./tasks/power/status');
 require('./tasks/power/lid');
+require('./tasks/power/lid-access');
 require('./tasks/tunnel/status');
 require('./tasks/tunnel/enable');
 require('./tasks/tunnel/target');

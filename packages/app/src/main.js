@@ -9,6 +9,7 @@ const appMenu = require('./menu');
 const updates = require('./updates');
 const UI_STRINGS = require('./strings');
 const trayMenu = require('./tray-menu');
+const menuOrder = require('./renderer/menu-order');
 const images = require('./images');
 const files = require('./files');
 const { createViewer } = require('./viewer-window');
@@ -24,6 +25,7 @@ const VERSION = require('../package.json').version;
 const { registry, execute, journal, i18n, settings, present } = core;
 const { validateInput } = require('@turink/core/src/kernel/manifest');
 const { hasFullDiskAccess } = require('@turink/core/src/kernel/access');
+const lidAccess = require('@turink/core/src/tasks/power/lid-access');
 const { execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const execFileAsync = require('util').promisify(execFile);
@@ -143,9 +145,10 @@ function setLoginItem(enabled) {
 
 // ---------------------------------------------------------------- tray
 
-// The tray opens the Clipboard or Power screen, saved folders, the window
-// where it was left, and quits. Status, running tasks and settings
-// live in the window. Its contents are built in tray-menu.js.
+// The tray opens the screens, saved folders and proxy tunnel chosen in
+// Settings, then the window where it was left, Settings itself, and quits.
+// Status and running tasks live in the window. Its contents are built in
+// tray-menu.js.
 
 async function savedFolders() {
   try {
@@ -253,13 +256,21 @@ async function buildTrayMenu() {
         edit: () => showScreen('folders'),
         screen: (id) => showScreen(id),
         window: () => createWindow(),
+        settings: () => showScreen('settings'),
         tunnel: (on) => switchTunnel(on),
       },
       DISPLAY_NAME,
       buildUiStrings().nav,
-      tunnel && tunnel.installed ? { status: tunnel, labels: buildUiStrings().other } : null
+      tunnel && tunnel.installed ? { status: tunnel, labels: buildUiStrings().other } : null,
+      trayEntries()
     )
   );
+}
+
+// The menu's own part as saved in Settings. Every screen with a name can be
+// offered; the window decides which of them exist in this build.
+function trayEntries() {
+  return menuOrder.trayEntries(settings.get('menu.tray', null), menuOrder.trayCandidates(Object.keys(UI_STRINGS.nav)));
 }
 
 async function refreshTray() {
@@ -327,7 +338,11 @@ function buildMenu() {
     (key, fallback, params) => i18n.t(locale, key, fallback, params),
     () => createWindow(),
     () => openAbout(),
-    { sidebarCollapsed: settings.get('sidebarCollapsed', false) === true, onToggleSidebar: toggleSidebar }
+    {
+      sidebarCollapsed: settings.get('sidebarCollapsed', false) === true,
+      onToggleSidebar: toggleSidebar,
+      onSettings: () => showScreen('settings'),
+    }
   );
 }
 
@@ -377,6 +392,29 @@ ipcMain.handle('sidebar:set', (event, collapsed) => {
   settings.set('sidebarCollapsed', collapsed === true);
   buildMenu();
   return collapsed === true;
+});
+
+// The sidebar order and the menu bar entries, each saved as a list of names or
+// left out for the built-in arrangement. What the lists may hold is settled
+// by menu-order.js when they are read, so a list saved by another version
+// cannot break either menu.
+const MENU_KEYS = { sidebar: 'menu.sidebar', tray: 'menu.tray' };
+
+ipcMain.handle('menu:get', async () => {
+  const tunnel = await tunnelStatus();
+  return {
+    sidebar: settings.get(MENU_KEYS.sidebar, null),
+    tray: settings.get(MENU_KEYS.tray, null),
+    tunnelInstalled: Boolean(tunnel && tunnel.installed),
+  };
+});
+
+ipcMain.handle('menu:set', (event, { which, list }) => {
+  if (!MENU_KEYS[which]) return null;
+  const value = Array.isArray(list) ? list.filter((id) => typeof id === 'string') : null;
+  settings.set(MENU_KEYS[which], value);
+  if (which === 'tray') refreshTray();
+  return value;
 });
 
 ipcMain.handle('i18n:set', (event, next) => {
@@ -440,7 +478,8 @@ function runInWorker(taskId, input, options, hooks = {}) {
   });
 }
 
-ipcMain.handle('task:run', async (event, { taskId, input, confirm }) => {
+// Runs a task in this app's own process, as the person using it.
+async function runHere(taskId, input, confirm) {
   try {
     const outcome = await runInWorker(
       taskId,
@@ -471,7 +510,9 @@ ipcMain.handle('task:run', async (event, { taskId, input, confirm }) => {
       runId: failure.runId || null,
     };
   }
-});
+}
+
+ipcMain.handle('task:run', (event, { taskId, input, confirm }) => runHere(taskId, input, confirm));
 
 // Resolves a field's declared option source. The referenced task runs through
 // the same core as everything else, so the choices a person sees are the ones
@@ -691,7 +732,7 @@ ipcMain.handle('apps:icon', async (event, appPath) => {
 // sudo, so the command line runs under macOS's own administrator prompt. Only
 // tasks listed here can go this way, and their input is validated against the
 // manifest before anything is put on a command line.
-const ELEVATED = new Set(['power.lid', 'tunnel.install', 'tunnel.uninstall']);
+const ELEVATED = new Set(['power.lid', 'power.lid-access', 'tunnel.install', 'tunnel.uninstall']);
 
 function shellQuote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`;
@@ -704,9 +745,17 @@ ipcMain.handle('task:runElevated', async (event, { taskId, input }) => {
     return { ok: false, error: { code: 'FAILED', message: `${taskId} does not run with administrator rights.` } };
   }
 
-  // The tunnel's settings file is handed to the person running the app, which
-  // the root process cannot tell on its own.
-  if (taskId === 'tunnel.install') input = { ...(input || {}), owner: process.getuid() };
+  // Once power.lid-access is granted the lid switch needs no prompt: the task
+  // runs here and switches through sudo without a password. If that rule turns
+  // out not to work, the administrator prompt below takes over as before.
+  if (taskId === 'power.lid' && lidAccess.state() === 'granted') {
+    const here = await runHere(taskId, input);
+    if (here.ok || here.error?.code !== 'NEEDS_PRIVILEGE') return here;
+  }
+
+  // The tunnel's settings file and the lid access belong to the person running
+  // the app, which the root process cannot tell on its own.
+  if (taskId === 'tunnel.install' || taskId === 'power.lid-access') input = { ...(input || {}), owner: process.getuid() };
 
   let checked;
   try {
