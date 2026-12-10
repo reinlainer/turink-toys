@@ -152,15 +152,12 @@ h1, h2, h3, p { margin: 0; }
 
 .activity-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
-/* Collapsed: icons only. The toggle takes the brand's place, and the login and
-   language controls, which are set once and rarely revisited, step aside. */
+/* Collapsed: icons only. The toggle takes the brand's place. */
 .sidebar-collapsed .sidebar { padding: 0 12px 12px; }
 .sidebar-collapsed .brand { justify-content: center; padding: 4px 0 18px; }
 .sidebar-collapsed .brand-mark,
 .sidebar-collapsed .brand-name,
-.sidebar-collapsed .nav-label,
-.sidebar-collapsed .login-item,
-.sidebar-collapsed .language-select { display: none; }
+.sidebar-collapsed .nav-label { display: none; }
 .sidebar-collapsed .sidebar-toggle { margin-left: 0; }
 .sidebar-collapsed .nav-item { justify-content: center; padding: 8px 0; position: relative; }
 .sidebar-collapsed .activity-dot { position: absolute; top: 5px; right: 8px; }
@@ -189,18 +186,6 @@ h1, h2, h3, p { margin: 0; }
   border-top: 1px solid var(--line);
 }
 
-.login-item { padding: 2px 4px; }
-.login-item[hidden] { display: none; }
-
-.language-select {
-  font-size: 12px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--ink-2);
-  margin: 0 2px;
-}
 
 /* ------------------------------------------------------------ main */
 
@@ -607,6 +592,9 @@ label.row.disabled:hover { background: none; }
 .setting-text .setting-points { margin: 0; padding-left: 1.2em; color: var(--ink-2); line-height: 1.6; }
 .setting-text .warning, .mail-form .warning { color: var(--warn); font-size: 12.5px; }
 .setting-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setting-access { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.setting-access .warn-text { color: var(--warn); }
+.access-scope { margin: 0 0 14px; padding-left: 1.2em; color: var(--ink-2); line-height: 1.6; }
 /* A macOS-style switch drawn on a plain checkbox, so it stays keyboard
    reachable and announces itself through role="switch". */
 input.switch {
@@ -1248,3 +1236,61 @@ body.busy .action-bar .button.primary { pointer-events: none; opacity: 0.55; }
 .account-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
 .account-rows dt { color: var(--ink-3); }
 .account-rows dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------ settings */
+
+.screen-settings .settings-card { display: flex; flex-direction: column; gap: 12px; }
+.screen-settings .card-head { margin-bottom: 0; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 2px 0; }
+.settings-row + .settings-row { padding-top: 12px; border-top: 1px solid var(--line); }
+.settings-label { font-size: 13px; color: var(--ink); }
+.settings-select {
+  font-size: 12.5px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.settings-hint { color: var(--ink-3); font-size: 12px; line-height: 1.55; }
+
+.order-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 9px; }
+.order-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 6px;
+  cursor: grab;
+  position: relative;
+}
+.order-row + .order-row { border-top: 1px solid var(--line); }
+.order-row:first-child { border-radius: 8px 8px 0 0; }
+.order-row:last-child { border-radius: 0 0 8px 8px; }
+.order-row:only-child { border-radius: 8px; }
+.order-row:hover, .order-row:focus-visible { background: var(--hover); outline: none; }
+.order-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.order-row.dragging { opacity: 0.4; }
+.order-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.order-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.order-grip { color: var(--line-strong); flex: none; }
+.order-row:hover .order-grip { color: var(--ink-3); }
+.order-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.order-text { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
+.order-name { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.order-note { color: var(--ink-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order-note.muted { font-style: italic; }
+.order-remove { width: 26px; height: 26px; flex: none; }
+.order-remove:hover { color: var(--danger); }
+.order-empty { color: var(--ink-3); padding: 12px; border: 1px dashed var(--line-strong); border-radius: 9px; text-align: center; }
+.order-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.order-add { display: inline-flex; align-items: center; gap: 5px; }

@@ -51,6 +51,7 @@ application in place.
 | `disk.restore` | Return items a previous cleanup moved to the Trash |
 | `power.status` | Report the current sleep and lid settings |
 | `power.lid` | Choose whether closing the lid puts the machine to sleep |
+| `power.lid-access` | Allow switching lid sleep without the administrator password, or take that away |
 | `power.keep-awake` | Suppress idle sleep for a set number of minutes |
 | `apps.list` | List installed applications that can be removed |
 | `apps.uninstall` | Move an application and the files it left in the Library to the Trash |
@@ -241,9 +242,30 @@ or add a location of your own, write
 
 Custom entries pass through the same checks as built-in ones.
 
-Raising privilege is confined to the `power` domain. Because an agent cannot
-answer an authentication prompt, `power.lid` returns exit code 4 with an
-explanation rather than failing opaquely.
+Raising privilege is confined to the `power` and `tunnel` domains. Because an
+agent cannot answer an authentication prompt, `power.lid` returns exit code 4
+with an explanation rather than failing opaquely.
+
+`power.lid-access` removes that prompt for the lid setting, once:
+
+```sh
+sudo turink-toys power.lid-access --action grant
+turink-toys power.lid --sleep off --minutes 180   # no sudo from now on
+```
+
+Granting installs a rule in `/etc/sudoers.d/` that lets your account run exactly
+`/usr/bin/pmset -a disablesleep 0` and `/usr/bin/pmset -a disablesleep 1` as
+root without a password, and nothing else. No file you own, such as the app or
+this command line, is ever allowed to run as root. The rule is root-owned, mode
+0440, and checked with `visudo -cf` before it takes effect.
+
+The automatic restore no longer needs root each time. Granting also installs a
+root-owned daemon that wakes every minute and at boot, reads the restore time
+`power.lid` writes, and switches sleep back on once that time has passed, whether
+or not the app is running. Any program running as you can also switch this one
+setting, or move the restore time; nothing else is opened up.
+`--action revoke` removes the rule and the daemon, keeping a pending restore.
+Without the access, or if it is incomplete, `power.lid` needs root as before.
 
 Every run writes an NDJSON journal under
 `~/Library/Application Support/turink-toys/runs/`, which is how the graphical
@@ -356,7 +378,7 @@ The window has one screen per area rather than one per task:
 | Archive | Drop files to compress them; drop zip files to extract or check them. Checking runs `archive.inspect` and `archive.verify` together |
 | Disk Cleanup | `disk.targets` and `disk.report` as one sized list, `disk.clean` on the selection, and `disk.restore` from the list of recent cleanups |
 | Applications | `apps.list` with icons and search, `apps.uninstall` on the selection, `apps.cleanup` for unfinished removals, and `apps.restore` from the list of recent removals |
-| Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. The lid setting runs under the macOS administrator prompt |
+| Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. The lid setting runs under the macOS administrator prompt until switching without the password is allowed, which the card offers the first time and can undo |
 | Images | `images.list` as subfolders and thumbnails beside a large preview, sorted by name, date or kind; `images.count` fills each folder tile with photos from inside it and a count that includes its subfolders; `images.select` and `images.selected` for the items gathered across folders, shown in a strip under the path; `images.copy` and `images.move` to send them on, `images.trash` and `images.restore` behind ⌘⌫ and Undo; `images.default-app` and `images.set-default-app` behind View Options |
 | More | Small tools as cards, currently `mouse.status` and `mouse.reverse` as one switch. A tool moves to a screen of its own once it grows |
 
@@ -366,9 +388,20 @@ the cards, with a form generated from its manifest, so a new task is reachable
 from the window before anyone designs a screen for it. Each action has a button that copies the same
 work as a terminal command, to paste into a script or hand to an agent.
 
-A menu bar item opens the Applications and Power screens, saved folders, and the
-window where it was left. The items named after a screen follow the window's
-language.
+A menu bar item opens the Clipboard and Power screens, saved folders, the proxy
+tunnel once it is installed, and the window where it was left. The items named
+after a screen follow the window's language.
+
+Settings, at the bottom of the sidebar and behind ⌘, or Settings… in the menu
+bar menu, holds Open at Login, the language, and the arrangement of both menus.
+The sidebar lists every screen in an order changed by dragging a row or with ⌥↑
+and ⌥↓; once the order is changed, a screen added in a later version appears at
+the end. The menu bar menu is put together separately, because it is for the
+few things opened most: screens, the folders submenu and the proxy tunnel
+submenu can be added, removed and reordered, and a new screen is never added on
+its own. Opening the window, Settings and Quit always close the menu. Each list
+can return to its default, and both are saved in the settings file, where a
+name this version does not know is ignored.
 
 Double-clicking a photo opens the viewer, a window of its own that is reused for
 every photo. It shows the photo alone; the file name, zoom and buttons appear at
@@ -403,8 +436,7 @@ directory, so an agent working in the background stays visible.
 ## Language
 
 English and Korean are available. The window follows the system language on
-first launch and remembers a choice made in the selector at the bottom of the
-sidebar. The command line accepts `--lang ko`, and `TURINK_TOYS_LANG` overrides
+first launch and remembers a choice made in Settings. The command line accepts `--lang ko`, and `TURINK_TOYS_LANG` overrides
 both without touching the machine's own settings.
 
 Only text a person reads is translated. Error codes, JSON field names and the

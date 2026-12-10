@@ -32,9 +32,24 @@ function requireRoot(domain, action) {
   });
 }
 
-async function sudoExec(domain, file, args) {
+// A rule in /etc/sudoers.d can let a fixed command run as root without a
+// password. -n makes sudo stop instead of prompting when no rule lets the
+// command through, so a missing or broken rule surfaces as NEEDS_PRIVILEGE
+// rather than a process waiting on a prompt nobody can see.
+async function sudoWithoutPassword(domain, file, args) {
   assertAllowed(domain);
-  return run(file, args);
+  try {
+    return await run('/usr/bin/sudo', ['-n', file, ...args]);
+  } catch (err) {
+    const stderr = String(err.stderr || '');
+    if (stderr.startsWith('sudo:')) {
+      fail('NEEDS_PRIVILEGE', `sudo did not let ${file} run without a password: ${stderr.trim()}`, {
+        hint: 'The rule that allows it is missing or not in effect. Run the command with sudo, or set the access up again.',
+        retryable: false,
+      });
+    }
+    throw err;
+  }
 }
 
-module.exports = { requireRoot, sudoExec, isRoot, ALLOWED_DOMAINS };
+module.exports = { requireRoot, sudoWithoutPassword, isRoot, ALLOWED_DOMAINS };

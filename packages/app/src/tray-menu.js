@@ -1,6 +1,7 @@
 'use strict';
 
 const folderNames = require('./renderer/folder-names');
+const menuOrder = require('./renderer/menu-order');
 const strings = require('./strings');
 
 // The menu bar menu, kept apart from Electron so its contents can be tested
@@ -55,7 +56,12 @@ function tunnelMenu(tunnel, actions) {
   };
 }
 
-function template(folders, groups, actions, appName, screens = strings.nav, tunnel = null) {
+// `entries` is the menu's own part, in order, as chosen in Settings: a screen
+// as "screen:<id>", or one of the "folders" and "tunnel" submenus. An entry
+// with nothing behind it, such as the tunnel before it is installed or a
+// screen this build lacks, is skipped. Opening the window, Settings and Quit
+// always close the menu.
+function template(folders, groups, actions, appName, screens = strings.nav, tunnel = null, entries = menuOrder.DEFAULT_TRAY) {
   const items = folders.filter((folder) => !folder.group).map((folder) => folderItem(folder, actions));
   for (const group of groups) {
     const members = folders.filter((folder) => folder.group === group.name);
@@ -66,22 +72,30 @@ function template(folders, groups, actions, appName, screens = strings.nav, tunn
   }
   if (items.length === 0) items.push({ label: 'No folders yet', enabled: false });
 
+  function entry(id) {
+    if (id === 'folders') {
+      return {
+        label: screens.folders,
+        submenu: [
+          ...items,
+          { type: 'separator' },
+          { label: 'Add Folder…', click: () => actions.add() },
+          { label: 'Edit Folders…', click: () => actions.edit() },
+        ],
+      };
+    }
+    if (id === 'tunnel') return tunnel ? tunnelMenu(tunnel, actions) : null;
+    const screen = id.startsWith('screen:') ? id.slice(7) : null;
+    if (screen && screens[screen]) return { label: screens[screen], click: () => actions.screen(screen) };
+    return null;
+  }
+
+  const own = entries.map(entry).filter(Boolean);
   return [
-    // The screens used most get their own way in; the rest open in the window.
-    { label: screens.clipboard, click: () => actions.screen('clipboard') },
-    { label: screens.power, click: () => actions.screen('power') },
-    {
-      label: screens.folders,
-      submenu: [
-        ...items,
-        { type: 'separator' },
-        { label: 'Add Folder…', click: () => actions.add() },
-        { label: 'Edit Folders…', click: () => actions.edit() },
-      ],
-    },
-    ...(tunnel ? [tunnelMenu(tunnel, actions)] : []),
-    { type: 'separator' },
+    ...own,
+    ...(own.length > 0 ? [{ type: 'separator' }] : []),
     { label: `Open ${appName}`, click: () => actions.window() },
+    { label: 'Settings…', click: () => actions.settings() },
     { label: 'Quit', role: 'quit' },
   ];
 }

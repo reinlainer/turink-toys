@@ -22,11 +22,10 @@
           <span class="nav-label" id="activity-label">Activity</span>
           <span id="activity-dot" class="activity-dot" hidden></span>
         </button>
-        <label id="login-item" class="toggle login-item" hidden>
-          <input type="checkbox" id="login-toggle">
-          <span id="login-label">Open at Login</span>
-        </label>
-        <select id="language-select" class="language-select" aria-label="Language"></select>
+        <button id="settings-button" class="nav-item small" type="button">
+          <span class="nav-icon" data-icon="gear"></span>
+          <span class="nav-label" id="settings-label">Settings</span>
+        </button>
       </div>
     </nav>
 
@@ -77,7 +76,8 @@
   <script src="file-actions.js"></script>
   <script src="images-preview.js"></script>
   <script src="clip-selection.js"></script>
-  <!-- The screens load in the order the sidebar lists them. -->
+  <script src="menu-order.js"></script>
+  <!-- The screens load in the built-in sidebar order; Settings can change it. -->
   <script src="screens/power.js"></script>
   <script src="screens/clipboard.js"></script>
   <script src="screens/images.js"></script>
@@ -87,6 +87,7 @@
   <script src="screens/archive.js"></script>
   <script src="screens/mcp.js"></script>
   <script src="screens/other.js"></script>
+  <script src="screens/settings.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

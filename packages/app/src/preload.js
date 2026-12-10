@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('turink', {
   loadOptions: (source) => ipcRenderer.invoke('options:load', source),
   rememberTask: (taskId) => ipcRenderer.invoke('settings:lastTask', taskId),
   setSidebarCollapsed: (collapsed) => ipcRenderer.invoke('sidebar:set', collapsed),
+  menuLayout: () => ipcRenderer.invoke('menu:get'),
+  setMenuLayout: (which, list) => ipcRenderer.invoke('menu:set', { which, list }),
   listRuns: () => ipcRenderer.invoke('runs:list'),
   readRun: (runId) => ipcRenderer.invoke('runs:read', runId),
   reveal: (target) => ipcRenderer.invoke('shell:reveal', target),

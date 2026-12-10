@@ -16,6 +16,12 @@ function build(t, onOpenWindow, onAbout, view = {}) {
       submenu: [
         { label: t('menu.about', `About ${name}`, { name }), click: onAbout },
         { type: 'separator' },
+        {
+          label: t('menu.settings', 'Settings…'),
+          accelerator: 'CmdOrCtrl+,',
+          click: () => view.onSettings && view.onSettings(),
+        },
+        { type: 'separator' },
         { role: 'hide', label: t('menu.hide', `Hide ${name}`, { name }) },
         { role: 'hideOthers', label: t('menu.hideOthers', 'Hide Others') },
         { role: 'unhide', label: t('menu.showAll', 'Show All') },

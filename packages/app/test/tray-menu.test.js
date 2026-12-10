@@ -18,24 +18,26 @@ function actions() {
     edit: () => calls.push(['edit']),
     screen: (id) => calls.push(['screen', id]),
     window: () => calls.push(['window']),
+    settings: () => calls.push(['settings']),
+    tunnel: (on) => calls.push(['tunnel', on]),
   };
 }
 
-test('the top level holds the screens and Folders, then the window and Quit', () => {
+test('the top level holds the screens and Folders, then the window, Settings and Quit', () => {
   const menu = template([], [], actions(), 'Turink Toys');
   assert.deepStrictEqual(
     menu.map((item) => item.label || item.type),
-    ['Clipboard', 'Power', 'Folders', 'separator', 'Open Turink Toys', 'Quit']
+    ['Clipboard', 'Power', 'Folders', 'separator', 'Open Turink Toys', 'Settings…', 'Quit']
   );
   assert.ok(menu[2].submenu);
-  assert.strictEqual(menu[5].role, 'quit');
+  assert.strictEqual(menu[6].role, 'quit');
 });
 
 test('screen items carry the names they are given, the rest stays English', () => {
   const menu = template([], [], actions(), 'Turink Toys', { clipboard: '클립보드', power: '전원', folders: '폴더' });
   assert.deepStrictEqual(
     menu.map((item) => item.label || item.type),
-    ['클립보드', '전원', '폴더', 'separator', 'Open Turink Toys', 'Quit']
+    ['클립보드', '전원', '폴더', 'separator', 'Open Turink Toys', 'Settings…', 'Quit']
   );
 });
 
@@ -45,7 +47,8 @@ test('the screen items open the window on their screen', () => {
   menu.find((item) => item.label === 'Clipboard').click();
   menu.find((item) => item.label === 'Power').click();
   menu.find((item) => item.label === 'Open Turink Toys').click();
-  assert.deepStrictEqual(a.calls, [['screen', 'clipboard'], ['screen', 'power'], ['window']]);
+  menu.find((item) => item.label === 'Settings…').click();
+  assert.deepStrictEqual(a.calls, [['screen', 'clipboard'], ['screen', 'power'], ['window'], ['settings']]);
 });
 
 test('an empty list says so and still offers adding', () => {
@@ -107,4 +110,26 @@ test('groups become headings inside the one submenu', () => {
 test('with only grouped folders the submenu starts with a heading', () => {
   const sub = template([folder({ group: 'Work' })], [{ name: 'Work', count: 1 }], actions(), 'Turink Toys').find((item) => item.submenu).submenu;
   assert.deepStrictEqual(sub.slice(0, 2).map((item) => item.type || 'item'), ['header', 'item']);
+});
+
+const tunnel = { status: { enabled: false, state: 'off' }, labels: { tunnelMenu: 'Proxy Tunnel', tunnelMenuOff: 'Off', tunnelTurnOn: 'Turn On', tunnelTurnOff: 'Turn Off' } };
+const labels = (menu) => menu.map((item) => item.label || item.type);
+
+test('the chosen entries come first, in their order', () => {
+  const menu = template([], [], actions(), 'Turink Toys', undefined, tunnel, ['tunnel', 'screen:disk', 'folders', 'screen:clipboard']);
+  assert.deepStrictEqual(labels(menu), ['Proxy Tunnel', 'Disk Cleanup', 'Folders', 'Clipboard', 'separator', 'Open Turink Toys', 'Settings…', 'Quit']);
+});
+
+test('the default keeps the tunnel last among the entries once it is installed', () => {
+  const menu = template([], [], actions(), 'Turink Toys', undefined, tunnel);
+  assert.deepStrictEqual(labels(menu).slice(0, 5), ['Clipboard', 'Power', 'Folders', 'Proxy Tunnel', 'separator']);
+});
+
+test('the tunnel is skipped until it is installed, and unknown screens are skipped', () => {
+  const menu = template([], [], actions(), 'Turink Toys', undefined, null, ['tunnel', 'screen:gone', 'screen:power']);
+  assert.deepStrictEqual(labels(menu), ['Power', 'separator', 'Open Turink Toys', 'Settings…', 'Quit']);
+});
+
+test('with no entries the menu holds only the fixed items, without a leading separator', () => {
+  assert.deepStrictEqual(labels(template([], [], actions(), 'Turink Toys', undefined, tunnel, [])), ['Open Turink Toys', 'Settings…', 'Quit']);
 });

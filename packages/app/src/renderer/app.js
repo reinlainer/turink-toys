@@ -14,10 +14,8 @@
   const ui = {
     nav: document.getElementById('nav'),
     screen: document.getElementById('screen'),
-    language: document.getElementById('language-select'),
-    loginItem: document.getElementById('login-item'),
-    loginToggle: document.getElementById('login-toggle'),
-    loginLabel: document.getElementById('login-label'),
+    settingsButton: document.getElementById('settings-button'),
+    settingsLabel: document.getElementById('settings-label'),
     activity: document.getElementById('activity'),
     app: document.querySelector('.app'),
     sidebarToggle: document.getElementById('sidebar-toggle'),
@@ -44,7 +42,14 @@
   let tasks = [];
   let strings = {};
   let availableLocales = [];
+  let activeLocale = 'en';
+  let loginState = { available: false, enabled: false, needsApproval: false };
+  // The screens in their built-in order, the same list in the order the
+  // sidebar shows, and Settings, which stays at the foot of the sidebar.
+  let baseScreens = [];
   let screens = [];
+  let settingsScreen = null;
+  let layout = { sidebar: null, tray: null, tunnelInstalled: false };
   let current = null;
   let busy = false;
   let sidebarCollapsed = false;
@@ -306,6 +311,30 @@
     resultCard,
     header,
     isBusy: () => busy,
+    locales: () => ({ available: availableLocales, active: activeLocale, meta: LOCALES }),
+    setLocale: (code) => changeLocale(code),
+    loginItem: () => loginState,
+    setLoginItem: (enabled) => changeLoginItem(enabled),
+    // The arrangement Settings edits. A saved sidebar order is applied at
+    // once; the main process rebuilds the menu bar menu when it saves.
+    menu: {
+      layout: () => layout,
+      screens: () => baseScreens.map((screen) => ({ id: screen.id, icon: screen.icon })),
+      order: () => screens.map((screen) => screen.id),
+      async save(which, list) {
+        const value = await window.turink.setMenuLayout(which, list);
+        layout = { ...layout, [which]: value };
+        if (which === 'sidebar') {
+          orderScreens();
+          buildNav();
+        }
+        return value;
+      },
+      async refresh() {
+        layout = await window.turink.menuLayout();
+        return layout;
+      },
+    },
   };
 
   // ------------------------------------------------------------- navigation
@@ -321,7 +350,7 @@
       // run, so it is left out rather than shown broken.
       const present = (screen.tasks || []).every((id) => taskById(id));
       if (present) for (const id of screen.tasks || []) owned.add(id);
-      return present && screen.id !== 'other';
+      return present && screen.id !== 'other' && !screen.fixed;
     });
     // The last screen holds the small tools' cards and, below them, a
     // generated form for every task no screen claims. It shows when either
@@ -332,6 +361,19 @@
     if (own.length + rest.length > 0) {
       screens.push({ ...other, tasks: [...own, ...rest], generated: rest });
     }
+    baseScreens = screens;
+    settingsScreen = window.TurinkScreens.find((screen) => screen.fixed) || null;
+    orderScreens();
+  }
+
+  function orderScreens() {
+    const ids = window.TurinkMenuOrder.orderScreens(layout.sidebar, baseScreens.map((screen) => screen.id));
+    screens = ids.map((id) => baseScreens.find((screen) => screen.id === id));
+  }
+
+  function findScreen(id) {
+    if (settingsScreen && settingsScreen.id === id) return settingsScreen;
+    return screens.find((screen) => screen.id === id) || null;
   }
 
   function buildNav() {
@@ -349,10 +391,11 @@
       button.addEventListener('click', () => show(screen.id));
       ui.nav.appendChild(button);
     }
+    ui.settingsButton.setAttribute('aria-current', String(Boolean(current && current === settingsScreen)));
   }
 
   function show(id, prefill) {
-    const next = screens.find((screen) => screen.id === id) || screens[0];
+    const next = findScreen(id) || screens[0];
     if (current && current.unmount) current.unmount();
     current = next;
     window.turink.rememberTask(`screen:${next.id}`);
@@ -370,25 +413,13 @@
 
   // ------------------------------------------------------------- chrome
 
-  function buildLanguageSelect(active) {
-    ui.language.textContent = '';
-    for (const code of availableLocales) {
-      const meta = LOCALES[code] || { flag: '', name: code };
-      const option = document.createElement('option');
-      option.value = code;
-      option.textContent = `${meta.flag}  ${meta.name}`.trim();
-      ui.language.appendChild(option);
-    }
-    ui.language.value = active;
-  }
-
   function applyStrings() {
     ui.activityLabel.textContent = strings.activity.title;
     ui.activityTitle.textContent = strings.activity.title;
     ui.rawLabel.textContent = strings.activity.raw;
     ui.activityClear.textContent = strings.activity.clear;
     ui.activityRecent.textContent = strings.activity.recent;
-    ui.loginLabel.textContent = strings.loginItem.label;
+    ui.settingsLabel.textContent = strings.nav.settings;
     applySidebar();
     term.render();
   }
@@ -401,7 +432,13 @@
     ui.sidebarToggle.dataset.sideTip = label;
     ui.sidebarToggle.setAttribute('aria-label', label);
     ui.sidebarToggle.setAttribute('aria-expanded', String(!sidebarCollapsed));
-    ui.activityToggle.dataset.sideTip = strings.activity.title;
+    // Collapsed, these two show no text of their own, so the name is set
+    // the way the screen buttons carry theirs.
+    for (const [button, label] of [[ui.activityToggle, strings.activity.title], [ui.settingsButton, strings.nav.settings]]) {
+      button.dataset.sideTip = label;
+      if (sidebarCollapsed) button.setAttribute('aria-label', label);
+      else button.removeAttribute('aria-label');
+    }
     hideTip();
     if (current) buildNav();
   }
@@ -449,15 +486,15 @@
     const payload = await window.turink.setLocale(next);
     strings = payload.ui;
     tasks = payload.tasks;
-    buildLanguageSelect(payload.locale);
+    activeLocale = payload.locale;
     buildScreens();
     applyStrings();
     show(current ? current.id : screens[0].id);
   }
 
   function showLoginItem(state) {
-    ui.loginItem.hidden = !state.available;
-    ui.loginToggle.checked = state.enabled;
+    loginState = state;
+    if (current && current.onLoginItem) current.onLoginItem(state);
   }
 
   // macOS can refuse the change or hold it until the person allows it in
@@ -489,7 +526,7 @@
     if (current && current.onExternal) current.onExternal(record);
   });
   window.turink.onShowScreen((id) => {
-    if (screens.some((screen) => screen.id === id)) show(id);
+    if (findScreen(id)) show(id);
   });
   window.turink.onFoldersChanged(() => {
     if (current && current.onFoldersChanged) current.onFoldersChanged();
@@ -510,8 +547,7 @@
   ui.activityClose.addEventListener('click', () => setActivity(false));
   ui.raw.addEventListener('change', () => term.render());
   ui.activityClear.addEventListener('click', () => term.clear());
-  ui.language.addEventListener('change', () => changeLocale(ui.language.value));
-  ui.loginToggle.addEventListener('change', () => changeLoginItem(ui.loginToggle.checked));
+  ui.settingsButton.addEventListener('click', () => show(settingsScreen.id));
   window.turink.onLoginItem(showLoginItem);
   ui.activityRecent.addEventListener('click', async () => {
     const runs = await window.turink.listRuns();
@@ -541,15 +577,16 @@
     sidebarCollapsed = payload.sidebarCollapsed === true;
     ui.app.classList.add('no-transition');
     requestAnimationFrame(() => requestAnimationFrame(() => ui.app.classList.remove('no-transition')));
-    buildLanguageSelect(payload.locale);
-    showLoginItem(await window.turink.loginItem());
+    activeLocale = payload.locale;
+    loginState = await window.turink.loginItem();
+    layout = await window.turink.menuLayout();
     tasks = await window.turink.listTasks();
     buildScreens();
     applyStrings();
 
     const remembered = String(payload.lastTask || '');
     const id = remembered.startsWith('screen:') ? remembered.slice(7) : null;
-    show(id && screens.some((screen) => screen.id === id) ? id : screens[0].id);
+    show(id && findScreen(id) ? id : screens[0].id);
   })();
 
   window.TurinkApp = { ctx, claimed };
