@@ -8,7 +8,14 @@
   const { el } = window.TurinkDom;
 
   function create({ root, body, title, message, detail, extra, cancel, accept, strings }) {
+    let dismiss = null; // answers the sheet that is open
+
+    // `submit` lets a form check its input first: the sheet stays open until it
+    // resolves to true. In a form Return always means the main button, wherever
+    // the focus is, so it can never discard what was typed.
     function open(options) {
+      // One at a time: a later one answers the one before with no.
+      dismiss?.(false);
       return new Promise((resolve) => {
         title.textContent = options.title || '';
         message.textContent = options.message || '';
@@ -28,23 +35,54 @@
         // Destructive confirmations get the warning colour; everything else
         // keeps the ordinary primary button.
         accept.className = `button ${options.tone === 'danger' ? 'danger' : 'primary'}`;
+        accept.disabled = false;
         root.hidden = false;
+        // The page behind takes no focus or keys meanwhile, and gets the focus
+        // back where it was.
+        const before = document.activeElement;
+        const behind = [...document.body.children].filter((node) => node !== root && !node.inert);
+        for (const node of behind) node.inert = true;
         accept.focus();
 
         const close = (answer) => {
           root.hidden = true;
+          dismiss = null;
           extra.textContent = '';
           accept.onclick = null;
           cancel.onclick = null;
+          accept.onmousedown = cancel.onmousedown = null;
           document.removeEventListener('keydown', onKey);
+          for (const node of behind) node.inert = false;
+          before?.focus();
           resolve(answer);
         };
+        dismiss = close;
         const onKey = (event) => {
           if (event.key === 'Escape') close(false);
+          if (options.submit && event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            accept.click();
+          }
         };
         document.addEventListener('keydown', onKey);
-        accept.onclick = () => close(true);
+        accept.onclick = async () => {
+          if (!options.submit) return close(true);
+          accept.disabled = true;
+          let done = false;
+          try {
+            done = await options.submit();
+          } finally {
+            // Unless it was cancelled meanwhile, and perhaps opened for something else.
+            if (extra.contains(options.body)) accept.disabled = false;
+          }
+          if (!extra.contains(options.body)) return;
+          if (done) close(true);
+          else if (!extra.contains(document.activeElement)) accept.focus();
+        };
         cancel.onclick = () => close(false);
+        // Leaving a field can add lines to a form, which would move the button
+        // away from under the pointer before it is let go.
+        if (options.submit) accept.onmousedown = cancel.onmousedown = (event) => event.preventDefault();
       });
     }
 

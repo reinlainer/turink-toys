@@ -20,6 +20,7 @@ module.exports = {
     clipboard: '클립보드',
     tunnel: '프록시 터널',
     mail: '메일',
+    claude: 'Claude',
   },
 
   update: {
@@ -105,6 +106,7 @@ module.exports = {
       folders: '폴더',
       images: '이미지',
       clipboard: '클립보드',
+      claude: 'Claude',
       mcp: 'MCP',
       other: '기타',
       settings: '설정',
@@ -547,6 +549,81 @@ module.exports = {
       tunnelTurnOn: "켜기",
     },
 
+    claude: {
+      subtitle: '여러 계정의 Claude를 동시에 사용합니다.',
+      add: 'Claude 추가',
+      openAll: '모두 실행',
+      start: '실행',
+      open: '열기',
+      retry: '다시 시도',
+      more: '{name} 메뉴',
+      edit: '편집…',
+      quit: '종료…',
+      remove: '삭제…',
+      reorder: '드래그하거나 ⌥↑, ⌥↓ 키를 눌러 순서 변경',
+      notInstalled: '이 Mac에 Claude 앱이 설치되어 있지 않습니다.',
+      damaged: '저장된 이름을 읽지 못했습니다. 각 Claude의 이름을 확인하십시오.',
+      states: {
+        off: '꺼짐',
+        starting: '실행하는 중…',
+        running: '실행 중',
+        signing: '로그인하는 중… 최대 1분 걸립니다.',
+      },
+      elsewhere: '다른 곳에서 실행됨',
+      askInClaude: 'Claude에 이 이메일을 입력하면 자동으로 로그인됩니다.',
+      noEmail: '이메일을 연결하면 자동으로 로그인됩니다.',
+      addEmail: '이메일 연결',
+      editShort: '편집',
+      openSettings: '설정 열기',
+      signedIn: '로그인되었습니다.',
+      problems: {
+        MAIL_LOGIN_FAILED: '이메일 주소나 이메일 암호가 맞지 않습니다.',
+        MAIL_CONNECT_FAILED: '메일 서버에 연결할 수 없습니다.',
+        CERTIFICATE: '메일 서버의 인증서를 확인할 수 없습니다.',
+        SECURITY_MISMATCH: '메일 서버의 보안 방식이 설정과 다릅니다.',
+        MAIL_FAILED: '메일을 읽지 못했습니다.',
+        OTHER_ADDRESS: '다른 이메일로 요청한 로그인 메일이 도착했습니다.',
+        NOT_ALLOWED: 'Claude 제어를 허용해야 로그인됩니다.',
+        NOT_SIGNED_IN: '로그인되지 않았습니다. Claude에서 다시 요청하십시오.',
+        HIDDEN: 'Claude 제어를 허용해야 윈도우가 열립니다.',
+        OPEN_FAILED: 'Claude를 열지 못했습니다.',
+      },
+      addTitle: 'Claude 추가',
+      editTitle: 'Claude 편집',
+      addOk: '추가',
+      name: '이름',
+      email: '이메일(선택 사항)',
+      emailHint: '이 이메일로 Claude 로그인 메일이 도착하면 자동으로 로그인됩니다.',
+      password: '이메일 암호',
+      passwordStored: '저장된 암호 사용',
+      appPassword: '2단계 인증을 사용하는 경우 메일 서비스에서 만든 앱 암호를 입력하십시오.',
+      server: '받는 메일 서버(IMAP)',
+      security: '보안',
+      securityNone: '없음',
+      port: '포트',
+      connection: '보안 {security} · 포트 {port}',
+      connectionPending: '보안과 포트는 자동으로 확인합니다.',
+      checkServer: '메일 서버에 연결할 수 없습니다. 주소를 확인하십시오.',
+      connectionChange: '변경',
+      probing: '서버를 확인하는 중…',
+      checking: '이메일 로그인을 확인하는 중…',
+      saveAnyway: '확인하지 않고 저장',
+      badEmail: '이메일 주소를 name@example.com 형식으로 입력하십시오.',
+      badPassword: '이메일 암호를 입력하십시오.',
+      badServer: '메일 서버 주소를 mail.example.com처럼 입력하십시오.',
+      nameInvalid: '이름을 60자 이내로 입력하십시오.',
+      nameTaken: '같은 이름의 Claude가 있습니다.',
+      tooMany: '이메일을 더 저장할 수 없습니다.',
+      notSaved: '저장하지 못했습니다.',
+      quitTitle: '‘{name}’을(를) 종료하시겠습니까?',
+      quitBody: '이 Claude에서 진행 중인 작업이 중단됩니다. 로그인은 유지됩니다.',
+      quitOk: '종료',
+      stillOpen: '‘{name}’이(가) 아직 종료되지 않았습니다. 해당 윈도우를 확인하십시오.',
+      removeTitle: '‘{name}’을(를) 삭제하시겠습니까?',
+      removeBody: '이 Claude의 로그인, 설정, 세션 목록을 휴지통으로 이동합니다.',
+      removed: '‘{name}’을(를) 휴지통으로 이동했습니다.',
+    },
+
     mcp: {
       subtitle: '에이전트가 쓰는 도구 모음입니다.',
       connectTitle: '에이전트 등록',
@@ -764,11 +841,60 @@ module.exports = {
     tunnelNotInstalled: "설치되지 않음",
     tunnelOff: "꺼짐",
     tunnelStoppedNote: "구성 요소가 응답하지 않습니다. 프록시 터널을 제거한 후 다시 설치하십시오.",
+    claudeRunning: '실행 중',
+    claudeOff: '꺼짐',
+    claudeSignIn: '로그인 필요',
+    claudeAdded: '추가됨',
+    claudeStarted: '실행됨',
+    claudeShown: '앞으로 가져옴',
+    claudeHidden: '닫힌 윈도우를 열지 못함',
+    claudeQuit: '종료됨',
+    claudeStillOpen: '아직 종료되지 않음',
+    claudeRemoved: '휴지통으로 이동함',
   },
 
   // Displayed when a run stops at a gate. The English message stays in the
   // machine-readable payload; this is what the window shows instead.
   error: {
+    CLAUDE_UNKNOWN: {
+      message: '해당 Claude가 없습니다.',
+      hint: 'turink-toys claude.list --json으로 id를 확인하십시오.',
+    },
+    CLAUDE_NAME_INVALID: {
+      message: '이름은 1자에서 60자까지 입력할 수 있습니다.',
+      hint: '--name에 다른 이름을 지정하십시오.',
+    },
+    CLAUDE_NAME_TAKEN: {
+      message: '같은 이름의 Claude가 있습니다.',
+      hint: '--name에 다른 이름을 지정하십시오.',
+    },
+    CLAUDE_NOT_INSTALLED: {
+      message: '이 Mac에 Claude 앱이 설치되어 있지 않습니다.',
+      hint: '응용 프로그램 폴더에 Claude를 설치한 후 다시 시도하십시오.',
+    },
+    CLAUDE_START_FAILED: {
+      message: 'Claude를 실행하지 못했습니다.',
+      hint: '잠시 후 다시 시도하십시오.',
+    },
+    CLAUDE_NOT_RUNNING: {
+      message: 'Claude가 이미 종료되었습니다.',
+    },
+    CLAUDE_QUIT_FAILED: {
+      message: 'Claude를 종료하지 못했습니다.',
+      hint: '해당 Claude 윈도우에서 직접 종료하십시오.',
+    },
+    CLAUDE_RUNNING: {
+      message: 'Claude가 실행 중이거나 실행 여부를 확인할 수 없습니다.',
+      hint: '해당 Claude를 종료한 후 다시 시도하십시오.',
+    },
+    CLAUDE_PROTECTED: {
+      message: 'Dock에서 여는 기본 Claude는 여기에서 삭제할 수 없습니다.',
+      hint: 'Claude 앱 자체를 제거하려면 apps.uninstall을 사용하십시오.',
+    },
+    CLAUDE_REMOVE_FAILED: {
+      message: 'Claude의 데이터 폴더를 휴지통으로 이동하지 못했습니다.',
+      hint: '잠시 후 다시 시도하십시오.',
+    },
     MAIL_NOT_CONFIGURED: {
       message: '이 Mac에 저장된 메일 계정이 없거나 읽을 수 없습니다.',
       hint: '사용자가 Turink Toys 창의 MCP 화면에서 서버, 계정, 암호를 입력해야 합니다.',
@@ -935,6 +1061,60 @@ module.exports = {
   },
 
   task: {
+    'claude.list': {
+      title: 'Claude 목록',
+      summary: '함께 사용하는 Claude 앱과 실행 여부, 로그인 필요 여부 표시',
+      whenToUse:
+        'Claude를 열거나 이름을 변경하거나 종료하거나 삭제하기 전에 어떤 Claude가 있고 무엇이 실행 중이며 어디에 로그인이 필요한지 확인할 때 사용합니다. 로그인 여부만 보여 주며 누구의 계정인지는 표시하지 않습니다.',
+    },
+    'claude.create': {
+      title: 'Claude 추가',
+      summary: '이름과 데이터 폴더가 따로 있는 Claude 추가',
+      whenToUse:
+        '계정 하나를 더 사용하기 위해 Claude를 추가할 때 사용합니다. 데이터 폴더가 비어 있으므로 사용자가 한 번 로그인해야 합니다. 반환된 id로 claude.open을 실행하기 전에는 아무것도 실행되지 않습니다.',
+      input: { name: { label: '이름', description: '표시할 이름입니다. 최대 60자이며 Claude마다 달라야 합니다.' } },
+    },
+    'claude.open': {
+      title: 'Claude 열기',
+      summary: 'Claude를 실행하거나 실행 중이면 해당 윈도우를 앞으로 가져오기',
+      whenToUse:
+        '여러 Claude 중 하나로 전환할 때 사용합니다. 꺼져 있으면 전용 데이터 폴더로 따로 실행하고, 실행 중이면 앞으로 가져오며 두 번 실행하지 않습니다. state가 hidden이면 윈도우가 닫혀 있고 macOS에서 다시 여는 것을 허용하지 않은 상태입니다.',
+      input: { id: { label: 'Claude', description: 'claude.list가 보고하는 id(예: default, claude-2)입니다. others에 있는 항목은 실행 중일 때 폴더 경로로도 지정할 수 있습니다.' } },
+    },
+    'claude.rename': {
+      title: 'Claude 이름 변경',
+      summary: 'Claude의 표시 이름 변경',
+      whenToUse: '목록에서 Claude를 알아보기 쉬운 이름으로 표시할 때 사용합니다. 데이터 폴더, 로그인, 실행 상태는 그대로 유지됩니다.',
+      input: {
+        id: { label: 'Claude', description: 'claude.list가 보고하는 id(예: default, claude-2)입니다.' },
+        name: { label: '이름', description: '새 이름입니다. 최대 60자이며 Claude마다 달라야 합니다.' },
+      },
+    },
+    'claude.reorder': {
+      title: 'Claude 순서 변경',
+      summary: '추가한 Claude의 목록 순서 변경',
+      whenToUse:
+        'Claude가 목록에 표시되는 순서를 변경할 때 사용합니다. 위치는 추가한 Claude끼리 세며 1은 기본 Claude 바로 아래입니다. 기본 Claude는 항상 맨 위에 있습니다. 마지막보다 큰 번호를 지정하면 맨 아래로 이동합니다. 순서 외에는 바뀌지 않습니다.',
+      input: {
+        id: { label: 'Claude', description: 'claude.list가 보고하는 id(예: claude-2)입니다.' },
+        position: { label: '위치', description: '추가한 Claude 중에서 이동할 위치입니다. 맨 위 위치 번호는 1입니다.' },
+      },
+    },
+    'claude.quit': {
+      title: 'Claude 종료',
+      summary: '실행 중인 Claude 하나만 종료',
+      whenToUse:
+        'Claude 하나를 닫을 때 사용합니다. 이 명령을 실행한 에이전트 세션을 포함하여 그 안에서 진행 중인 작업이 중단되므로 종료할 Claude를 계획으로 보여 주고 확인을 받습니다. 로그인은 유지됩니다. 작업을 마치지 않았다는 확인 윈도우 등으로 10초가 지나도 열려 있으면 quit이 false입니다.',
+      input: { id: { label: 'Claude', description: 'claude.list가 보고하는 id(예: default, claude-2)입니다.' } },
+    },
+    'claude.remove': {
+      title: 'Claude 삭제',
+      summary: 'Claude의 데이터 폴더를 휴지통으로 이동하고 목록에서 제거',
+      whenToUse:
+        '더 이상 사용하지 않는 Claude를 삭제할 때 사용합니다. 로그인, 설정, 세션 목록이 휴지통으로 이동합니다. 먼저 종료해야 하며 Dock에서 여는 기본 Claude는 삭제할 수 없습니다. 휴지통에서 폴더를 되돌려 놓으면 목록에 다시 표시됩니다.',
+      input: { id: { label: 'Claude', description: 'claude.list가 보고하는 id(예: default, claude-2)입니다.' } },
+    },
+
     'mcp.clients': {
       title: '에이전트 등록 상태',
       summary: '에이전트마다 Turink Toys를 MCP 서버로 등록했는지 확인',

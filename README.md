@@ -71,6 +71,13 @@ application in place.
 | `clipboard.save` | Keep the image on the clipboard now |
 | `clipboard.copy` | Put kept images back on the clipboard |
 | `clipboard.collect` | Turn keeping clipboard images on or off |
+| `claude.list` | List the Claude desktop apps kept side by side, which run and which need a sign-in |
+| `claude.create` | Add another Claude with a name and a data folder of its own |
+| `claude.open` | Start a Claude, or bring its window to the front when it already runs |
+| `claude.rename` | Change the name a Claude is shown under |
+| `claude.reorder` | Move an added Claude to another place in the list |
+| `claude.quit` | Quit one running Claude and leave the others alone |
+| `claude.remove` | Move a Claude's data folder to the Trash and take it off the list |
 | `mouse.status` | Report whether the mouse wheel direction is reversed |
 | `mouse.reverse` | Reverse the scroll direction of mouse wheels and leave the trackpad as it is |
 | `mail.status` | Report whether a mail account is stored, whether it can send, and how far each mailbox has been read |
@@ -380,6 +387,7 @@ The window has one screen per area rather than one per task:
 | Applications | `apps.list` with icons and search, `apps.uninstall` on the selection, `apps.cleanup` for unfinished removals, and `apps.restore` from the list of recent removals |
 | Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. The lid setting runs under the macOS administrator prompt until switching without the password is allowed, which the card offers the first time and can undo |
 | Images | `images.list` as subfolders and thumbnails beside a large preview, sorted by name, date or kind; `images.count` fills each folder tile with photos from inside it and a count that includes its subfolders; `images.select` and `images.selected` for the items gathered across folders, shown in a strip under the path; `images.copy` and `images.move` to send them on, `images.trash` and `images.restore` behind ⌘⌫ and Undo; `images.default-app` and `images.set-default-app` behind View Options |
+| Claude | `claude.list` as one row each with its state, `claude.create`, `claude.open`, `claude.rename`, `claude.quit` and `claude.remove`. Rows can be dragged into order with `claude.reorder`, below the default one. The email a Claude signs in with is entered here and is not part of any task |
 | More | Small tools as cards, currently `mouse.status` and `mouse.reverse` as one switch. A tool moves to a screen of its own once it grows |
 
 The tasks themselves stay separate, because that is the contract the command
@@ -456,6 +464,32 @@ Adding a language means one file under `packages/core/src/i18n/`. English lives
 in the task manifests themselves, so an untranslated string falls back to real
 text rather than to a key.
 
+## Several Claudes at once
+
+The Claude desktop app holds one account at a time. Each entry on the Claude
+screen is the same app started with a data folder of its own, so several
+accounts stay signed in and open together. The first entry is the Claude opened
+from the Dock; the others keep their folders under
+`~/Library/Application Support/turink-toys/claude/`. A Claude that already runs is
+brought to the front instead of being started again, because two processes on
+one folder would write over each other.
+
+Each row says how its Claude is, and choosing it starts that Claude or brings it
+to the front. Start All appears when more than one is off.
+
+A Claude can be given the email it signs in with. While it runs with nobody
+signed in, ask for a sign-in in its window as usual: when the mail arrives, its
+link goes to that Claude and it is signed in. The mailbox is read over IMAP
+without marking anything as read, every ten seconds for ten minutes after that
+Claude was last in front, and not at all otherwise. A link is sent once, only to
+a Claude that still has nobody signed in, and only from a mail that arrived
+after it began waiting. macOS asks once whether Turink Toys may control Claude,
+which is how one process among several is addressed.
+
+Addresses and passwords are kept in one login keychain item, apart from the
+account the mail tasks use, and are deleted once no Claude uses them. No task,
+journal or agent receives an address, a password or a link.
+
 ## Mouse wheel reversal
 
 macOS applies natural scrolling to the trackpad and to every mouse at once.
@@ -503,15 +537,24 @@ because macOS reads those from the running bundle rather than from anything the
 process sets. Building one carries the product name instead:
 
 ```bash
-npm run install:dev     # build Turink Toys-dev and replace the copy in /Applications
+npm run install:release # build Turink Toys and replace the copy in /Applications
+npm run install:dev     # the same for Turink Toys-dev, for trying a change
+npm run uninstall:dev   # remove Turink Toys-dev and open the release again
 npm run bundle          # only build it, into build.noindex/
 npm run clean           # remove build output and withdraw it from Launch Services
 ```
 
-`install:dev` leaves one copy on the machine: the previous one is deleted
-rather than moved to the Trash, the built bundle is removed once copied, and
-Launch Services forgets both, since macOS offers every copy it has seen in
-Spotlight, Launchpad and Open With.
+`install:release` is the one for everyday use. A change is tried with
+`install:dev` while the release stays installed. Both use the same settings and
+data, so installing one quits the other, and installing the release removes the
+development build. It is kept only while agent sessions still use it, and
+`uninstall:dev` removes it afterwards.
+
+Either install leaves one copy of its
+build on the machine: the previous one is deleted rather than moved to the
+Trash, the built bundle is removed once copied, and Launch Services forgets
+both, since macOS offers every copy it has seen in Spotlight, Launchpad and
+Open With. Agents that are connected keep their connection.
 
 A development build is named `Turink Toys-dev` and identified as
 `toys.turink.app.dev`, so it never looks like a second copy of an installed
@@ -522,8 +565,8 @@ Deleting the directory is not enough on its own, because macOS remembers a
 bundle it has seen. `npm run clean` unregisters it as well, and `npm run bundle`
 runs it first so entries cannot accumulate.
 
-`npm run bundle:release` produces the shipping identity. The release workflow
-uses it; there is rarely a reason to run it by hand.
+`npm run bundle:release` produces the shipping identity without installing it.
+The release workflow uses it; there is rarely a reason to run it by hand.
 
 ## Finder quick actions
 

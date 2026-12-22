@@ -183,6 +183,9 @@ function main() {
       CFBundleInfoDictionaryVersion: '6.0',
       LSMinimumSystemVersion: '11.0',
       NSHighResolutionCapable: true,
+      // Shown when macOS asks whether the app may control Claude, which is how
+      // one Claude among several is given its sign-in link.
+      NSAppleEventsUsageDescription: 'Signs in the Claude you chose and opens its closed window.',
       // The window and the menu bar item are the interface. A Dock tile is
       // still wanted, so the app is not declared an agent.
       LSApplicationCategoryType: 'public.app-category.utilities',

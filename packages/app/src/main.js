@@ -2,7 +2,7 @@
 
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, shell, nativeImage, nativeTheme } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, powerMonitor, shell, nativeImage, nativeTheme } = require('electron');
 const core = require('@turink/core');
 const watcher = require('./watcher');
 const appMenu = require('./menu');
@@ -13,7 +13,8 @@ const menuOrder = require('./renderer/menu-order');
 const images = require('./images');
 const files = require('./files');
 const { createViewer } = require('./viewer-window');
-const clipboardWatcher = require('./clipboard-watcher');
+const helperWatcher = require('./helper-watcher');
+const createClaudes = require('./claudes').create;
 
 const ASSETS = path.join(__dirname, '..', 'assets', 'generated');
 
@@ -159,8 +160,19 @@ async function savedFolders() {
   }
 }
 
-function notify(body) {
-  if (Notification.isSupported()) new Notification({ title: DISPLAY_NAME, body, silent: true }).show();
+// A notification that answers a click is kept until it is gone, because one
+// nothing refers to can be collected before anyone clicks it.
+const shownNotices = new Set();
+
+function notify(body, { title = DISPLAY_NAME, onClick } = {}) {
+  if (!Notification.isSupported()) return;
+  const notice = new Notification({ title, body, silent: true });
+  if (onClick) {
+    shownNotices.add(notice);
+    notice.on('click', onClick);
+    for (const end of ['click', 'close', 'failed']) notice.on(end, () => shownNotices.delete(notice));
+  }
+  notice.show();
 }
 
 // Folders arrive from the Add dialog or from a drop on the menu bar icon. Each
@@ -608,6 +620,7 @@ const SETTINGS_PANES = {
   display: 'x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension',
   accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
   fullDisk: 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
+  automation: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation',
 };
 
 // Asked of the window's own process, which is the one macOS checks when the
@@ -930,9 +943,9 @@ ipcMain.handle('images:watch', (event, folder) => {
 
 // Collection runs while the app is open and the setting is on. The setting can
 // change from the window or the command line, so both end in syncClipboard.
-const clipboardWatch = clipboardWatcher.create({
+const clipboardWatch = helperWatcher.create({
   binary: core.clipboard.HELPER.binary,
-  folder: core.clipboard.FOLDER,
+  args: ['watch', '--dir', core.clipboard.FOLDER],
 });
 
 function syncClipboard() {
@@ -956,6 +969,49 @@ function watchClipboardFolder() {
 
 app.on('will-quit', () => clipboardWatch.stop());
 
+// ---------------------------------------------------------------- claudes
+
+// The Claudes are followed here rather than in the window, so signing in from a
+// mail works with the window closed.
+const claudes = createClaudes({
+  core,
+  idleSeconds: () => powerMonitor.getSystemIdleTime(),
+  onChange: (snapshot) => send('claude:changed', snapshot),
+  onNotice({ id, name, code }) {
+    const { signedIn, problems } = buildUiStrings().claude;
+    // What the window can mend opens the window; the rest is in that Claude.
+    const inClaude = code === 'SIGNED_IN' || code === 'NOT_SIGNED_IN';
+    notify(code === 'SIGNED_IN' ? signedIn : problems[code], { title: name, onClick: () => (inClaude ? claudes.open(id) : showScreen('claude')) });
+  },
+});
+
+const claudeWatch = helperWatcher.create({
+  binary: core.claude.windows.HELPER.binary,
+  args: ['watch'],
+  onMessage: (listing) => claudes.update(listing),
+});
+
+app.on('will-quit', () => {
+  claudeWatch.stop();
+  claudes.stop();
+});
+
+// Only the main window is answered. A password travels in with claude:save and
+// none ever travels back.
+for (const [channel, answer] of Object.entries({
+  'claude:state': () => claudes.snapshot(),
+  'claude:refresh': () => claudes.refresh(),
+  'claude:open': (id) => claudes.open(id),
+  'claude:openAll': () => claudes.openAll(),
+  'claude:retry': (id) => claudes.retry(id),
+  'claude:save': (form) => claudes.save(form),
+  'claude:cancelSave': () => claudes.cancelSave(),
+  'claude:suggest': (email) => claudes.suggest(email),
+  'claude:probe': (host) => claudes.probe(host),
+})) {
+  ipcMain.handle(channel, (event, argument) => (mainWindow && event.sender === mainWindow.webContents ? answer(argument) : null));
+}
+
 // ---------------------------------------------------------------- lifecycle
 
 app.whenReady().then(() => {
@@ -976,6 +1032,8 @@ app.whenReady().then(() => {
   if (openQueue.length > 0) openQueue.splice(0).forEach(routeOpen);
   else createWindow();
   createTray();
+  claudes.start();
+  claudeWatch.set(true);
   watchFolderSources();
   watchClipboardFolder();
   syncClipboard();

@@ -41,6 +41,15 @@ contextBridge.exposeInMainWorld('turink', {
   mailAccount: () => ipcRenderer.invoke('mail:account'),
   saveMailAccount: (form) => ipcRenderer.invoke('mail:save', form),
   removeMailAccount: () => ipcRenderer.invoke('mail:remove'),
+  claudes: () => ipcRenderer.invoke('claude:state'),
+  refreshClaudes: () => ipcRenderer.invoke('claude:refresh'),
+  openClaude: (id) => ipcRenderer.invoke('claude:open', id),
+  openAllClaudes: () => ipcRenderer.invoke('claude:openAll'),
+  retryClaude: (id) => ipcRenderer.invoke('claude:retry', id),
+  saveClaude: (form) => ipcRenderer.invoke('claude:save', form),
+  cancelClaudeSave: () => ipcRenderer.invoke('claude:cancelSave'),
+  suggestMailServer: (email) => ipcRenderer.invoke('claude:suggest', email),
+  probeMailServer: (host) => ipcRenderer.invoke('claude:probe', host),
 
   // Images screen and viewer window.
   imagesInitial: () => ipcRenderer.invoke('images:initial'),
@@ -70,5 +79,6 @@ contextBridge.exposeInMainWorld('turink', {
   onFoldersChanged: (handler) => ipcRenderer.on('folders:changed', () => handler()),
   onClipboardChanged: (handler) => ipcRenderer.on('clipboard:changed', () => handler()),
   onShowScreen: (handler) => ipcRenderer.on('screen:show', (event, id) => handler(id)),
+  onClaudesChanged: (handler) => ipcRenderer.on('claude:changed', (event, snapshot) => handler(snapshot)),
   onToggleSidebar: (handler) => ipcRenderer.on('sidebar:toggle', () => handler()),
 });

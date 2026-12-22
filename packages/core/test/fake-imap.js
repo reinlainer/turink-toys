@@ -33,8 +33,8 @@ function dayOf(imapDate) {
 }
 
 // Just enough IMAP4rev1 for the client: no TLS, no STARTTLS, LOGIN only. A
-// FETCH answers with the items it asked for: the size alone, or the whole
-// message.
+// FETCH answers with the items it asked for: the size alone, the headers, or
+// the whole message. A message marked `seen` is left out of an UNSEEN search.
 function fakeServer({ messages, uidValidity = UIDVALIDITY }) {
   const commands = [];
   const server = net.createServer((socket) => {
@@ -81,6 +81,7 @@ function fakeServer({ messages, uidValidity = UIDVALIDITY }) {
         } else if (since) {
           found = messages.filter((m) => dayOf(m.internal) >= dayOf(since[1].replace(/"/g, ''))).map((m) => m.uid);
         }
+        if (/\bUNSEEN\b/i.test(text)) found = found.filter((uid) => !messages.find((m) => m.uid === uid).seen);
         socket.write(`* SEARCH${found.map((u) => ' ' + u).join('')}${CRLF}`);
         return ok();
       }
@@ -91,13 +92,19 @@ function fakeServer({ messages, uidValidity = UIDVALIDITY }) {
         });
         const wantsBody = /BODY(\.PEEK)?\[\]/i.test(text);
         const wantsSize = /RFC822\.SIZE/i.test(text);
+        const wantsHeaders = /BODY\.PEEK\[HEADER\.FIELDS \(([^)]*)\)\]/i.exec(text);
         for (const uid of set) {
           const m = messages.find((x) => x.uid === uid);
           if (!m) continue;
           const bytes = Buffer.from(m.source, 'utf8');
           const size = m.reportedSize ?? bytes.length;
           const head = `* ${uid} FETCH (UID ${uid} INTERNALDATE "${m.internal}"${wantsSize ? ` RFC822.SIZE ${size}` : ''}`;
-          if (wantsBody) {
+          if (wantsHeaders) {
+            const fields = Buffer.from(`${m.source.split(CRLF + CRLF)[0]}${CRLF}${CRLF}`, 'utf8');
+            socket.write(`${head} BODY[HEADER.FIELDS (${wantsHeaders[1]})] {${fields.length}}${CRLF}`);
+            socket.write(fields);
+            socket.write(`)${CRLF}`);
+          } else if (wantsBody) {
             socket.write(`${head} BODY[] {${bytes.length}}${CRLF}`);
             socket.write(bytes);
             socket.write(`)${CRLF}`);

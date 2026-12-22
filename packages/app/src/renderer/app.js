@@ -528,6 +528,10 @@
   window.turink.onShowScreen((id) => {
     if (findScreen(id)) show(id);
   });
+  window.turink.onClaudesChanged((state) => {
+    if (current && current.onClaudesChanged) current.onClaudesChanged(state);
+  });
+
   window.turink.onFoldersChanged(() => {
     if (current && current.onFoldersChanged) current.onFoldersChanged();
   });

@@ -131,4 +131,4 @@ function save(account) {
   return result.status === 0 && exists();
 }
 
-module.exports = { read, describe, remove, save, check, parseItem, comment, isHost, isPort, isUser, isPassword, isAddress };
+module.exports = { read, describe, remove, save, check, parseItem, comment, security, quote, isHost, isPort, isUser, isPassword, isAddress };

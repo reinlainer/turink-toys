@@ -52,6 +52,7 @@ require('./tasks/mail/commit');
 require('./tasks/mail/send');
 require('./tasks/mail/attachment');
 require('./tasks/mcp/tasks');
+require('./tasks/claude/tasks');
 
 module.exports = {
   registry: require('./kernel/registry'),
@@ -75,5 +76,14 @@ module.exports = {
     keychain: require('./tasks/mail/keychain'),
     client: require('./tasks/mail/client'),
     smtp: require('./tasks/mail/smtp'),
+  },
+  // What the app needs to watch the Claudes and sign one in from its mail. No
+  // task returns an address, a password or a link from here either.
+  claude: {
+    store: require('./tasks/claude/store'),
+    windows: require('./tasks/claude/windows'),
+    accounts: require('./tasks/claude/mail-accounts'),
+    login: require('./tasks/claude/login-mail'),
+    server: require('./tasks/claude/mail-server'),
   },
 };

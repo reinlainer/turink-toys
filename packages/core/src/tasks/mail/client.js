@@ -17,10 +17,12 @@ function connect(account, options = {}) {
   const client = new ImapFlow({
     host: account.server,
     port: account.port,
-    // The server this was built for offers neither TLS nor STARTTLS, so the
-    // connection is plain by decision rather than by fallback.
-    secure: false,
-    doSTARTTLS: false,
+    // The server the mail tasks were built for offers neither TLS nor
+    // STARTTLS, so an account that names no security connects plainly by
+    // decision rather than by fallback. One that asks for encryption never
+    // falls back to a plain connection.
+    secure: account.security === 'tls',
+    doSTARTTLS: account.security === 'starttls',
     auth: { user: account.user, pass: account.password },
     logger: false,
     disableAutoIdle: true,
@@ -56,8 +58,14 @@ function explain(err) {
   throw err;
 }
 
-async function open(account, options) {
+// `deadline` closes the connection that many milliseconds after it was begun,
+// for a caller that must not wait on a server that stops answering midway.
+async function open(account, options = {}) {
   const client = connect(account, options);
+  if (options.deadline) {
+    const timer = setTimeout(() => client.close(), options.deadline);
+    client.once('close', () => clearTimeout(timer));
+  }
   try {
     await client.connect();
   } catch (err) {

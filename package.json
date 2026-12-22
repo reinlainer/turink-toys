@@ -20,7 +20,9 @@
     "bundle": "npm run clean && node scripts/bundle-app.js",
     "release": "node scripts/build-release.js",
     "bundle:release": "npm run clean && node scripts/bundle-app.js --release",
-    "install:dev": "node scripts/install-dev.js",
+    "install:release": "node scripts/install-app.js --release",
+    "install:dev": "node scripts/install-app.js",
+    "uninstall:dev": "node scripts/install-app.js --remove-dev",
     "clean": "node scripts/clean.js"
   },
   "engines": {

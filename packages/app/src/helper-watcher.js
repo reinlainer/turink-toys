@@ -3,14 +3,13 @@
 const fs = require('fs');
 const { spawn } = require('child_process');
 
-// Runs the clipboard helper in watch mode while collection is on. The helper
-// saves each new image itself; the window learns of it from the folder, so a
-// save made from the command line shows up the same way.
+// Runs a native helper in watch mode for as long as it is wanted, and passes on
+// each line of JSON it prints.
 //
 // A helper that stops while it is still wanted is started again, waiting a
 // little longer after each failure so a helper that cannot run does not spin.
 
-function create({ binary, folder, onError }) {
+function create({ binary, args, onMessage }) {
   let child = null;
   let wanted = false;
   let failures = 0;
@@ -19,7 +18,7 @@ function create({ binary, folder, onError }) {
   function start() {
     clearTimeout(timer);
     if (child || !wanted || !fs.existsSync(binary)) return;
-    const proc = spawn(binary, ['watch', '--dir', folder], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const proc = spawn(binary, args, { stdio: ['ignore', 'pipe', 'ignore'] });
     child = proc;
 
     let buffer = '';
@@ -35,8 +34,8 @@ function create({ binary, folder, onError }) {
         } catch {
           continue;
         }
-        if (message.event === 'ready') failures = 0;
-        else if (message.event === 'error' && onError) onError(message);
+        if (message.event !== 'error') failures = 0;
+        if (onMessage) onMessage(message);
       }
     });
     proc.on('error', () => {});

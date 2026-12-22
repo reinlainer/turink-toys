@@ -702,6 +702,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .folders-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .folders-buttons { display: flex; gap: 8px; flex: none; margin-bottom: 10px; }
 .folders-buttons .button { display: inline-flex; align-items: center; gap: 6px; }
+.folders-buttons .button[hidden] { display: none; }
 .folders-body { display: flex; flex-direction: column; gap: 14px; }
 .folders-card { padding: 6px; transition: border-color 0.12s, background 0.12s; position: relative; }
 .folders-card.drop-active { border-color: var(--accent); background: var(--accent-soft); }
@@ -1205,6 +1206,51 @@ body.busy .action-bar .button.primary { pointer-events: none; opacity: 0.55; }
 .clip-bar .button[hidden] { display: none; }
 .clip-bar-space { flex: 1; }
 .clip-bar .danger-text:not(:disabled) { color: var(--danger); }
+
+/* Claude screen. Every row is as tall as one with an address, so nothing below
+   moves while a Claude starts, waits or fails, and its buttons keep their
+   place even when there is nothing to press. */
+.claude-list { padding: 6px; }
+.claude-row { display: flex; align-items: center; gap: 12px; min-height: 80px; padding: 8px 10px; border-radius: 8px; position: relative; }
+.claude-row + .claude-row::before { content: ''; position: absolute; top: 0; left: 54px; right: 10px; border-top: 1px solid var(--line); }
+.claude-list.sortable .claude-row::before { left: 82px; }
+.claude-list.sortable .claude-row:not([draggable="true"]) { padding-left: 38px; }
+.claude-row.dragging { opacity: 0.4; }
+.claude-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.claude-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.claude-row:hover .folder-grip { color: var(--ink-3); }
+.claude-row.ready { cursor: pointer; }
+.claude-row.ready:hover { background: var(--hover); }
+.claude-row:hover::before, .claude-row:hover + .claude-row::before { border-top-color: transparent; }
+.claude-mark { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.claude-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.claude-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claude-email { color: var(--ink-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claude-note { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 12.5px; color: var(--ink-2); }
+.claude-said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claude-note .status-dot { width: 7px; height: 7px; margin: 0 3px 0 2px; box-shadow: none; flex: none; }
+.claude-note .spinner, .claude-status .spinner { width: 12px; height: 12px; flex: none; border-color: var(--line-strong); border-top-color: var(--accent); }
+.claude-note .text-button { flex: none; padding: 0 2px; font-size: 12.5px; }
+.claude-note.off { color: var(--ink-3); }
+.claude-note.off .status-dot { background: var(--line-strong); }
+.claude-note.waiting .status-dot, .claude-note.problem .status-dot { background: var(--warn); }
+.claude-note.problem { color: var(--warn); }
+.claude-main { flex: none; min-width: 88px; }
+.claude-row .empty { visibility: hidden; }
+.claude-list .notice { max-width: none; }
+.claude-empty { padding: 28px 20px; text-align: center; color: var(--ink-3); }
+.claude-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
+.claude-form [hidden] { display: none; }
+.claude-form .inline-field input, .claude-form .inline-field select { width: 100%; font-family: inherit; font-size: 13px; font-weight: 400; color: var(--ink); }
+.claude-form input:disabled { opacity: 0.5; }
+.claude-form input[aria-invalid="true"] { border-color: var(--warn); }
+.claude-form .field-row { align-items: stretch; flex-wrap: nowrap; }
+.claude-form .field-row > * { flex: 1; min-width: 0; }
+.claude-form .muted { font-size: 12.5px; line-height: 1.5; margin-top: -6px; }
+.claude-connection { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.claude-status { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 12.5px; }
+.claude-status .muted { margin: 0; }
+.claude-status .warning { color: var(--warn); }
 
 /* MCP screen */
 .client-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }

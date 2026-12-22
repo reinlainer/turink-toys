@@ -16,5 +16,11 @@
     "executable": "clipboard",
     "name": "Turink-Toys Clipboard",
     "identifier": "toys.turink.app.clipboard"
+  },
+  {
+    "source": "claude-windows.swift",
+    "executable": "claude-windows",
+    "name": "Turink-Toys Claude Windows",
+    "identifier": "toys.turink.app.claude-windows"
   }
 ]
