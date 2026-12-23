@@ -10,8 +10,10 @@ own capabilities so an agent can discover and call them without external
 documentation.
 
 The repository also holds a separate Android app under [`android/`](android/),
-described in [Android app](#android-app). The two share the name and the
-repository, not code.
+described in [Android app](#android-app), and a Windows client for that app's
+DirectBridge under [`windows/`](windows/), described in
+[Windows client](#windows-client). They share the name and the repository, not
+code.
 
 ## Install
 
@@ -645,7 +647,7 @@ runs on its own:
 
 | Tool | What it does |
 |:---|:---|
-| DirectBridge | Shares the phone's mobile data with a Mac or iPad without root, through a Wi-Fi Direct group and an HTTP and SOCKS5 proxy on port 8282 inside the phone. On the Mac, the desktop app's proxy tunnel is the matching client |
+| DirectBridge | Shares the phone's mobile data with a Mac, iPad or Windows PC without root, through a Wi-Fi Direct group and an HTTP and SOCKS5 proxy on port 8282 inside the phone. On the Mac, the desktop app's proxy tunnel is the matching client; on Windows, [`windows/`](windows/) is |
 | NeuroReson | Plays binaural beats through headphones for rest and focus, with presets, a timer and media controls. It is a wellness tool, not a medical device |
 
 The home screen lists the tools with their state and a primary action, and a
@@ -683,6 +685,26 @@ The Android app is versioned on its own, in `android/app/build.gradle.kts`,
 and marked with `android-v*` tags. Those tags do not match the `v*` pattern of
 the macOS release workflow. Signing keys and their passwords never go into the
 repository; `*.jks`, `*.keystore` and `keystore.properties` are ignored.
+
+## Windows client
+
+`windows/` is DirectBridge for Windows: the macOS app's proxy tunnel
+(`packages/core/src/tasks/tunnel/`) ported to Windows PowerShell. While the PC
+is connected to the DirectBridge phone's Wi-Fi it sends all IPv4 traffic to the
+phone's SOCKS5 proxy, and it puts the network back when the phone is gone. It
+has a tray icon, a settings window and a command line, and nothing needs to be
+compiled.
+
+```powershell
+cd windows\DirectBridge
+powershell -ExecutionPolicy Bypass -File prepare.ps1   # fetches tun2socks, Wintun and the typeface, checks SHA-256
+powershell -ExecutionPolicy Bypass -File tests.ps1     # checks that do not touch the machine
+.\directbridge.cmd install                            # asks for administrator approval once
+```
+
+Tested on a Windows 11 x64 laptop that also had a wired connection. A PC with
+Wi-Fi only, waking from sleep, Windows 10 and ARM64 are untested. The parts,
+rules and limits are in [`windows/README.md`](windows/README.md) (Korean).
 
 ## License
 

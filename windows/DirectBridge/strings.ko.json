@@ -1,0 +1,49 @@
+{
+  "state": {
+    "on": "연결됨",
+    "waiting": "대기 중",
+    "off": "꺼짐",
+    "problem": "인터넷 확인 필요",
+    "stopped": "멈춤"
+  },
+  "stateLine": {
+    "on": "폰을 통해 인터넷을 사용하고 있습니다",
+    "waiting": "폰 Wi-Fi를 기다리고 있습니다",
+    "off": "DirectBridge를 쓰지 않고 있습니다",
+    "problem": "폰의 인터넷이 응답하지 않습니다",
+    "stopped": "DirectBridge가 실행되고 있지 않습니다"
+  },
+  "detail": {
+    "no-answer": "폰이 응답하지 않습니다. 폰에서 공유가 켜져 있는지 확인하세요",
+    "start-failed": "연결을 시작하지 못했습니다. 잠시 후 다시 시도합니다",
+    "no-internet": "원래 네트워크를 쓰며 잠시 후 다시 시도합니다"
+  },
+  "since": "{0}부터",
+  "onHint": "Wi-Fi의 「인터넷 없음」 표시는 무시해도 됩니다",
+  "am": "오전",
+  "pm": "오후",
+  "time": "{0} {1}시 {2}분",
+  "switchOn": "폰 Wi-Fi에 연결되면 자동으로 켜집니다",
+  "switchOff": "꺼져 있습니다",
+  "proxyDefault": "{0} (기본값)",
+  "excludeNone": "없음",
+  "excludeMore": "{0} 외 {1}개",
+  "manage": "관리",
+  "done": "완료",
+  "notify": {
+    "on": "폰을 통해 인터넷에 연결했습니다.",
+    "left": "폰 연결이 끊겨 원래 네트워크로 돌아왔습니다.",
+    "problem": "폰의 인터넷이 응답하지 않아 원래 네트워크로 돌아왔습니다. 잠시 후 다시 시도합니다.",
+    "stopped": "DirectBridge가 멈췄습니다. 트레이 아이콘을 눌러 다시 시작할 수 있습니다."
+  },
+  "restartFailed": "다시 시작하지 못했습니다. DirectBridge를 다시 설치해 주세요.",
+  "badAddress": "IPv4 주소를 입력하세요. 예: 192.168.49.1",
+  "badPort": "포트는 1부터 65535 사이의 숫자로 입력하세요.",
+  "duplicate": "이미 목록에 있는 주소입니다.",
+  "uninstallTitle": "DirectBridge 제거",
+  "uninstallLine": "네트워크 설정을 되돌리고 프로그램을 삭제합니다",
+  "uninstallConfirm": "정말 제거할까요?",
+  "uninstallConfirmLine": "관리자 승인 창이 뜹니다",
+  "uninstalling": "제거하는 중입니다. 관리자 승인 창이 뜨면 승인해 주세요.",
+  "uninstallFailed": "제거하지 못했습니다. 다시 시도해 주세요."
+}
