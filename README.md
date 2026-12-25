@@ -647,7 +647,7 @@ runs on its own:
 
 | Tool | What it does |
 |:---|:---|
-| DirectBridge | Shares the phone's mobile data with a Mac, iPad or Windows PC without root, through a Wi-Fi Direct group and an HTTP and SOCKS5 proxy on port 8282 inside the phone. On the Mac, the desktop app's proxy tunnel is the matching client; on Windows, [`windows/`](windows/) is |
+| DirectBridge | Shares the phone's mobile data with a Mac, iPad or Windows PC without root, through a Wi-Fi Direct group and an HTTP and SOCKS5 proxy on port 8282 inside the phone. Records each device's usage by hour for a year, and charts it by hour and by day. Can cap each device's mobile data per day, and can disconnect a device and keep it from reconnecting for a while. On the Mac, the desktop app's proxy tunnel is the matching client; on Windows, [`windows/`](windows/) is |
 | NeuroReson | Plays binaural beats through headphones for rest and focus, with presets, a timer and media controls. It is a wellness tool, not a medical device |
 
 The home screen lists the tools with their state and a primary action, and a

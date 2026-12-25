@@ -14,15 +14,19 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -118,5 +122,80 @@ fun NumberDot(n: Int) {
     val c = LocalBridgeColors.current
     Box(Modifier.size(24.dp).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
         Text("$n", color = c.onTint, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** 여럿 가운데 하나를 고르는 알약 모양 단추. */
+@Composable
+internal fun ChoiceChip(text: String, selected: Boolean, modifier: Modifier = Modifier, background: Color = LocalBridgeColors.current.segment, onClick: () -> Unit) {
+    val c = LocalBridgeColors.current
+    Text(
+        text, color = if (selected) Color.White else c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        modifier = modifier.clip(CircleShape).background(if (selected) c.b2 else background)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+    )
+}
+
+/** 보기를 바꾸는 나란한 단추. [track]은 단추를 담은 홈의 색이다. */
+@Composable
+internal fun Segmented(options: List<String>, selected: Int, track: Color, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val c = LocalBridgeColors.current
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(track).padding(4.dp)) {
+        options.forEachIndexed { i, label ->
+            val on = selected == i
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) c.card else Color.Transparent)
+                    .selectable(on, role = Role.Tab) { onSelect(i) }.padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = if (on) c.text else c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+/** 지금 상태를 알리고 되돌리는 글자 단추를 함께 둔 상자. */
+@Composable
+internal fun ActionBanner(title: String, body: String, action: String, bg: Color, titleColor: Color, bodyColor: Color, actionColor: Color, onAction: () -> Unit) {
+    Column(
+        Modifier.padding(vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg)
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp),
+    ) {
+        Text(title, color = titleColor, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+        Text(body, color = bodyColor, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
+        Text(
+            action, color = actionColor, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onAction).padding(vertical = 9.dp),
+        )
+    }
+}
+
+/** 기기 창의 설정 한 줄: 이름, 지금 값, 오른쪽의 글자 단추. */
+@Composable
+internal fun SettingRow(label: String, value: String, action: String, onAction: () -> Unit) {
+    val c = LocalBridgeColors.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(label, color = c.sub, fontSize = 12.5.sp)
+            Text(value, color = c.text, fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            action, color = c.onTint, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+    }
+}
+
+/** 여럿 가운데 하나를 고르는 줄. */
+@Composable
+internal fun Option(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    val c = LocalBridgeColors.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.usageCellular, unselectedColor = c.sub))
+        Column {
+            Text(title, color = c.text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+            if (detail != null) Text(detail, color = c.sub, fontSize = 12.5.sp)
+        }
     }
 }

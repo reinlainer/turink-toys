@@ -33,6 +33,9 @@ fun BridgeScreen(host: ToolHost) {
         val deviceNames = remember { DeviceNames.get(context) }
         val aliases by deviceNames.aliases.collectAsStateWithLifecycle()
         var editingDevice by remember { mutableStateOf<String?>(null) }
+        val today by rememberUsageToday()
+        val limits = remember { UsageLimits.get(context) }
+        val rules by limits.rules.collectAsStateWithLifecycle()
         val newLabel = stringResource(R.string.db_devices_new)
         val newNumbered = stringResource(R.string.db_devices_new_n)
 
@@ -71,11 +74,16 @@ fun BridgeScreen(host: ToolHost) {
             }
         }
 
+        val listed = state.listedDevices()
         BridgePage {
-            HeroCard(state, onStart = { tryStart() }, onStop = { BridgeService.stop(context) }, onErrorAction = ::onErrorAction)
-            Fold(state.devices.takeIf { state.phase == Phase.RUNNING && it.isNotEmpty() }) { devices ->
-                DevicesCard(devices, Devices.displayNames(devices, aliases, newLabel, newNumbered), aliases) { editingDevice = it.key }
+            HeroCard(state, today, onStart = { tryStart() }, onStop = { BridgeService.stop(context) }, onErrorAction = ::onErrorAction)
+            Fold(listed.takeIf { state.phase == Phase.RUNNING && it.isNotEmpty() }) { devices ->
+                DevicesCard(
+                    devices, state.devices.size, state.holds, Devices.displayNames(devices, aliases, newLabel, newNumbered), aliases, today, rules,
+                    onLift = { d -> today?.let { limits.lift(d.key, it.date) } },
+                ) { editingDevice = it.key }
             }
+            today?.let { UsageCard(it) { host.openPage(R.string.db_usage_title) { UsagePage() } } }
             InfoCard(wifi.ssid, state.ownerAddress, wifi.port) { showEdit = true }
             GuideCard(open = state.phase == Phase.RUNNING && state.clients == 0, wifi.ssid, state.ownerAddress, wifi.port)
             NotesCard()
@@ -88,9 +96,11 @@ fun BridgeScreen(host: ToolHost) {
                 onDismiss = { showPermission = false },
             )
         }
-        state.devices.firstOrNull { it.key == editingDevice }?.let { device ->
-            val title = Devices.displayNames(state.devices, aliases, newLabel, newNumbered).getValue(device.key)
-            DeviceSheet(device, title, aliases[device.key], onDismiss = { editingDevice = null }) { name ->
+        listed.firstOrNull { it.key == editingDevice }?.let { device ->
+            val title = Devices.displayNames(listed, aliases, newLabel, newNumbered).getValue(device.key)
+            DeviceSheet(
+                device, title, aliases[device.key], today?.of(device.key) ?: Traffic(), state.holds[device.key], onDismiss = { editingDevice = null },
+            ) { name ->
                 deviceNames.setAlias(device.key, name)
                 editingDevice = null
             }

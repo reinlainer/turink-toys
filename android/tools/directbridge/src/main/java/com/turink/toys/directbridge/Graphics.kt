@@ -89,6 +89,7 @@ object BridgeIcons {
     val Laptop = strokeIcon("laptop", "M6.5 5h11A1.5 1.5 0 0 1 19 6.5V15H5V6.5A1.5 1.5 0 0 1 6.5 5z M2.5 18.5h19")
     val Tablet = strokeIcon("tablet", "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M11 17.5h2")
     val Phone = strokeIcon("phone", "M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M11 17.5h2")
+    val Bars = strokeIcon("bars", "M5.5 19v-6 M12 19V5 M18.5 19v-9", 2.6f)
     val Pencil = strokeIcon("pencil", "M4.5 19.5h4l10-10-4-4-10 10z M13 7l4 4")
     val Eye = strokeIcon("eye", "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z")
     val EyeOff = strokeIcon("eye-off", "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M4 4l16 16")

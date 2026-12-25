@@ -29,9 +29,10 @@ class BridgeServerTest {
                 thread(isDaemon = true) { s.use { it.getInputStream().copyTo(it.getOutputStream()) } }
             }
         }
-        port = ServerSocket(0).use { it.localPort }
-        server = BridgeServer(port, "DirectBridge", "body")
+        server = BridgeServer(0, testPages())
+        server.listenAddress = InetAddress.getLoopbackAddress()
         server.start()
+        port = server.boundPort
     }
 
     @After
@@ -70,17 +71,15 @@ class BridgeServerTest {
     }
 
     @Test
-    fun usageIsCountedButLoopbackIsNotListedAsADevice() {
+    fun loopbackIsNotListedAsADevice() {
         Socket(loopback, port).use { s ->
             s.soTimeout = 5000
             s.getOutputStream().write("CONNECT 127.0.0.1:${echo.localPort} HTTP/1.1\r\n\r\nping\n".toByteArray())
             val reader = BufferedReader(InputStreamReader(s.getInputStream()))
-            repeat(3) { reader.readLine() }
+            repeat(2) { reader.readLine() }
+            assertEquals("ping", reader.readLine())
+            assertTrue(server.links.addresses.isEmpty())
         }
-        val deadline = System.currentTimeMillis() + 2000
-        while (server.totalBytes == 0L && System.currentTimeMillis() < deadline) Thread.sleep(20)
-        assertTrue(server.totalBytes > 0)
-        assertTrue(server.usageByAddress.isEmpty())
     }
 
     @Test

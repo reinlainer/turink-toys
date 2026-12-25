@@ -5,12 +5,12 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
- * 공유 중에 연결된 기기 목록을 만든다. 그룹의 기기 목록, 프록시의 IP별 사용량, Bonjour로 찾은 이름을 합쳐
+ * 공유 중에 연결된 기기 목록을 만든다. 그룹의 기기 목록, 프록시에 연결해 온 IP, Bonjour로 찾은 이름을 합쳐
  * 몇 초마다 화면에 알린다. 이름 찾기는 기다림이 있어 한 줄의 작업 스레드에서 차례로 한다.
  */
 class DeviceTracker(
     private val names: DeviceNames,
-    private val usage: () -> Map<String, Long>,
+    private val activeIps: () -> Set<String>,
     private val refreshGroup: () -> Unit,
     private val publish: (List<ConnectedDevice>) -> Unit,
 ) {
@@ -59,15 +59,17 @@ class DeviceTracker(
         private fun tick(refresh: Boolean = true) {
             // 연결 알림은 기기가 IP를 받기 전에 오므로, IP가 채워지도록 그룹 정보를 다시 읽는다.
             if (refresh) refreshGroup()
-            val traffic = usage()
-            // 사용량 기록은 떠난 기기의 IP도 남아 있으므로, 그룹이 IP를 알려 주지 않는 기기가 있을 때만 함께 본다.
+            val active = activeIps()
+            // 프록시에 연결해 온 IP에는 떠난 기기의 것도 있을 수 있으므로, 그룹이 IP를 알려 주지 않는 기기가 있을 때만 함께 본다.
             val clientIps = clients.mapNotNull { it.ip }
-            val ips = (if (clientIps.size < clients.size) clientIps + traffic.keys else clientIps).toSet()
+            val ips = (if (clientIps.size < clients.size) clientIps + active else clientIps).toSet()
             found.keys.retainAll(ips)
             tries.keys.retainAll(ips)
             val now = System.currentTimeMillis()
             val due = ips.filter { it !in found && (tries[it]?.next ?: 0L) <= now }
             if (due.isNotEmpty()) {
+                // 이름 찾기는 1초 넘게 걸린다. 한도를 넘은 기기가 다시 붙었을 때 바로 막도록 IP를 아는 대로 먼저 알린다.
+                announce(active)
                 found += finder.lookup(due)
                 due.forEach { ip ->
                     if (ip !in found) {
@@ -76,7 +78,11 @@ class DeviceTracker(
                     }
                 }
             }
-            val devices = Devices.merge(clients, found, traffic, names::remembered)
+            announce(active)
+        }
+
+        private fun announce(active: Set<String>) {
+            val devices = Devices.merge(clients, found, active, names::remembered)
             devices.forEach { d -> d.ip?.let { found[it] }?.let { names.remember(d.key, it) } }
             if (session === this) publish(devices)
         }

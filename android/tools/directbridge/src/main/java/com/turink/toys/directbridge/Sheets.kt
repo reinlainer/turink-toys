@@ -1,6 +1,5 @@
 package com.turink.toys.directbridge
 
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,7 +49,7 @@ import com.turink.toys.core.fill
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val c = LocalBridgeColors.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -65,13 +64,13 @@ private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SheetTitle(text: String) {
+internal fun SheetTitle(text: String) {
     Text(text, color = LocalBridgeColors.current.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(bottom = 18.dp))
 }
 
 @Composable
-private fun CancelButton(onClick: () -> Unit) {
+internal fun CancelButton(onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(stringResource(R.string.db_perm_cancel), color = LocalBridgeColors.current.sub, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -199,19 +198,18 @@ fun EditSheet(name: String, password: String, onDismiss: () -> Unit, onSave: (St
 }
 
 @Composable
-private fun FieldLabel(text: String) {
+internal fun FieldLabel(text: String) {
     Text(text, color = LocalBridgeColors.current.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(bottom = 6.dp))
 }
 
 /**
- * 기기 한 대의 정보와 이름 붙이기. 자동으로 찾은 이름과 주소를 함께 보여 주어 자동 이름이 됐는지 바로 알 수 있다.
+ * 기기 한 대의 정보, 하루 한도, 접속 끊기, 이름 붙이기. 자동으로 찾은 이름과 주소를 함께 보여 주어 자동 이름이 됐는지 바로 알 수 있다.
  * 이름을 비우고 저장하면 자동 이름으로 돌아간다.
  */
 @Composable
-fun DeviceSheet(device: ConnectedDevice, title: String, alias: String?, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
+fun DeviceSheet(device: ConnectedDevice, title: String, alias: String?, today: Traffic, hold: Hold?, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
     val c = LocalBridgeColors.current
-    val context = LocalContext.current
     var name by remember { mutableStateOf(alias.orEmpty()) }
     val changed = name.trim() != alias.orEmpty()
     val unknown = stringResource(R.string.db_device_unknown)
@@ -229,12 +227,21 @@ fun DeviceSheet(device: ConnectedDevice, title: String, alias: String?, onDismis
                 stringResource(R.string.db_device_address),
                 device.address?.let { if (device.privateAddress) stringResource(R.string.db_device_address_private).fill("address" to it) else it } ?: unknown,
             )
-            DetailRow(
-                stringResource(R.string.db_device_usage),
-                device.bytes?.let { Formatter.formatShortFileSize(context, it) } ?: stringResource(R.string.db_device_usage_none),
-            )
+            if (device.ip == null) {
+                DetailRow(stringResource(R.string.db_device_usage), stringResource(R.string.db_device_usage_none))
+            } else {
+                DetailRow(stringResource(R.string.db_device_usage), SizeText.short(today.total))
+                // 한도에는 모바일 데이터만 세므로, 두 종류를 함께 썼으면 나눠 보여 준다.
+                if (today.other > 0) {
+                    DetailRow(stringResource(R.string.db_usage_cellular), SizeText.short(today.cellular))
+                    DetailRow(stringResource(R.string.db_usage_other), SizeText.short(today.other))
+                }
+            }
         }
-        Spacer(Modifier.height(18.dp))
+        LimitSetting(device.key, Modifier.padding(top = 10.dp))
+        ConnectionSetting(device, hold, onDisconnected = onDismiss)
+        if (device.ip == null) NoteBox(AnnotatedString(stringResource(R.string.db_limit_uncountable)), c.noteBg, c.sub)
+        Spacer(Modifier.height(12.dp))
         FieldLabel(stringResource(R.string.db_device_name))
         OutlinedTextField(
             value = name,

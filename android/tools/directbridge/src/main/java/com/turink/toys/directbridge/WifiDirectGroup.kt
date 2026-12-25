@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.MacAddress
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pGroup
 import android.net.wifi.p2p.WifiP2pInfo
@@ -149,6 +150,16 @@ class WifiDirectGroup(
             }
         } catch (e: SecurityException) {
         }
+    }
+
+    /**
+     * 기기를 그룹에서 내보낸다. 시스템은 일반 Wi-Fi로 붙은 기기(Mac, iPad)를 내보내지 않고도 성공으로 답할 수 있으므로,
+     * 결과를 믿지 않고 인터넷은 프록시에서 따로 끊는다.
+     */
+    fun remove(address: String) {
+        val ch = channel ?: return
+        if (!ready || Build.VERSION.SDK_INT < 33 || manager?.isGroupClientRemovalSupported != true) return
+        manager.removeClient(ch, MacAddress.fromString(address), null)
     }
 
     private fun clientsOf(group: WifiP2pGroup?): List<GroupClient> =

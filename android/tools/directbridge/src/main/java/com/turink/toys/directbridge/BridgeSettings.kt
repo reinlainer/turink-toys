@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.turink.toys.core.ToolHost
 
-/** 설정 > 도구 > DirectBridge. Wi-Fi 이름과 비밀번호, 붙여 둔 기기 이름을 다룬다. */
+/** 설정 > 도구 > DirectBridge. Wi-Fi 이름과 비밀번호, 기본 한도, 붙여 둔 기기 이름을 다룬다. */
 @Composable
 fun BridgeSettingsScreen(@Suppress("UNUSED_PARAMETER") host: ToolHost) {
     BridgeTheme {
@@ -34,6 +34,9 @@ fun BridgeSettingsScreen(@Suppress("UNUSED_PARAMETER") host: ToolHost) {
         var showEdit by remember { mutableStateOf(false) }
         val deviceNames = remember { DeviceNames.get(context) }
         val aliases by deviceNames.aliases.collectAsStateWithLifecycle()
+        val limits = remember { UsageLimits.get(context) }
+        val rules by limits.rules.collectAsStateWithLifecycle()
+        var editingLimit by remember { mutableStateOf(false) }
 
         BridgePage {
             BridgeCard {
@@ -42,6 +45,14 @@ fun BridgeSettingsScreen(@Suppress("UNUSED_PARAMETER") host: ToolHost) {
                 RowDivider()
                 // 비밀번호는 화면에 드러내지 않는다. 확인과 변경은 편집 시트에서 한다.
                 SettingRow(stringResource(R.string.db_edit_password), "•".repeat(wifi.password.length.coerceAtMost(12)))
+            }
+            BridgeCard {
+                SectionHeader(stringResource(R.string.db_limit_title), stringResource(R.string.db_limit_change)) { editingLimit = true }
+                SettingRow(stringResource(R.string.db_limit_settings_default), limitText(rules.default))
+                Text(
+                    stringResource(R.string.db_limit_settings_help), color = c.sub, fontSize = 12.5.sp, lineHeight = 18.sp,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                )
             }
             BridgeCard {
                 SectionHeader(stringResource(R.string.db_settings_devices_title))
@@ -71,6 +82,15 @@ fun BridgeSettingsScreen(@Suppress("UNUSED_PARAMETER") host: ToolHost) {
             }
         }
         if (showEdit) WifiEditSheet(wifi) { showEdit = false }
+        if (editingLimit) {
+            LimitSheet(
+                stringResource(R.string.db_limit_settings_default), rules.default?.let { DeviceLimit.Bytes(it) } ?: DeviceLimit.None,
+                default = null, allowDefault = false, onDismiss = { editingLimit = false },
+            ) {
+                limits.setDefault((it as? DeviceLimit.Bytes)?.bytes)
+                editingLimit = false
+            }
+        }
     }
 }
 

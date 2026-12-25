@@ -21,6 +21,8 @@ data class BridgeColors(
     val card: Color, val text: Color, val sub: Color,
     val divider: Color, val segment: Color, val disabled: Color, val onDisabled: Color,
     val glyphOff: Color, val noteBg: Color,
+    /** 사용량 그래프에서 모바일 데이터와 그 밖(Wi-Fi 등)의 색. 색각 이상이 있어도 구분되는 짝이다. */
+    val usageCellular: Color, val usageOther: Color,
     val errBg: Color, val errIcon: Color, val errTitle: Color, val errBody: Color, val errAction: Color,
 )
 
@@ -32,6 +34,7 @@ fun bridgeColors(shell: ShellColors): BridgeColors {
         card = shell.surface, text = shell.ink, sub = shell.ink2,
         divider = shell.line, segment = shell.surface2, disabled = shell.line, onDisabled = shell.ink3,
         glyphOff = Color.Unspecified, noteBg = shell.surface2,
+        usageCellular = if (shell.dark) b1 else a.solid, usageOther = Color(0xFF12A594),
         errBg = Color.Unspecified, errIcon = Color.Unspecified, errTitle = Color.Unspecified,
         errBody = Color.Unspecified, errAction = Color.Unspecified,
     )

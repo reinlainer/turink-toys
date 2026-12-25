@@ -22,7 +22,7 @@ data class GroupClient(
 /**
  * 화면에 보여 줄 연결된 기기.
  * key는 사용자가 붙인 이름을 기억하는 기준이다. Wi-Fi 주소(MAC)를 알면 그것을, 모르면 IP 주소를 쓴다.
- * bytes가 null이면 이 기기의 IP를 몰라 사용량을 나눠 셀 수 없다는 뜻이다.
+ * 사용량과 하루 한도도 같은 key로 적는다. IP를 모르면 어느 통신이 이 기기의 것인지 알 수 없어 사용량을 나눠 셀 수 없다.
  */
 data class ConnectedDevice(
     val key: String,
@@ -30,7 +30,6 @@ data class ConnectedDevice(
     val ip: String?,
     val autoName: String?,
     val kind: DeviceKind,
-    val bytes: Long?,
 ) {
     /** 기기가 네트워크마다 만든 임의 주소(애플의 비공개 Wi-Fi 주소 등)인지. 바뀔 수 있어 이름이 풀릴 수 있다. */
     val privateAddress: Boolean
@@ -71,18 +70,18 @@ object Devices {
     }
 
     /**
-     * 그룹의 기기 목록에 IP별 이름과 사용량을 잇는다.
-     * 그룹이 IP를 알려 주지 않는 기기(Android 14 이하)는 이름이나 사용량이 있는 IP가 하나뿐이고
+     * 그룹의 기기 목록에 IP별 이름을 잇는다. active는 프록시에 연결해 온 IP다.
+     * 그룹이 IP를 알려 주지 않는 기기(Android 14 이하)는 이름을 찾았거나 연결해 온 IP가 하나뿐이고
      * IP를 모르는 기기도 하나뿐일 때만 둘을 같은 기기로 본다. 그 밖에는 잘못 이을 수 있어 잇지 않는다.
      */
     fun merge(
         clients: List<GroupClient>,
         found: Map<String, FoundName>,
-        usage: Map<String, Long>,
+        active: Set<String>,
         remembered: (String) -> FoundName?,
     ): List<ConnectedDevice> {
         val known = clients.mapNotNull { it.ip }.toSet()
-        val orphanIps = (found.keys + usage.keys).filter { it !in known }.toSet()
+        val orphanIps = (found.keys + active).filter { it !in known }.toSet()
         val withoutIp = clients.filter { it.ip == null }
         val guessed = if (withoutIp.size == 1 && orphanIps.size == 1) orphanIps.first() else null
         val used = HashSet<String>()
@@ -100,7 +99,6 @@ object Devices {
                 ip = ip,
                 autoName = auto?.name,
                 kind = auto?.kind?.takeIf { it != DeviceKind.OTHER } ?: client.kind,
-                bytes = ip?.let { usage[it] ?: 0L },
             )
         }
     }

@@ -42,9 +42,10 @@ class Socks5ServerTest {
                 udpEcho.send(DatagramPacket(reply, reply.size, p.socketAddress))
             }
         }
-        port = ServerSocket(0).use { it.localPort }
-        socks = Socks5Server(port)
+        socks = Socks5Server(0)
+        socks.listenAddress = InetAddress.getLoopbackAddress()
         socks.start()
+        port = socks.boundPort
     }
 
     @After
@@ -154,7 +155,7 @@ class Socks5ServerTest {
 }
 
 /** SOCKS5만 받는 시험용 서버. 앱은 [BridgeServer]로 HTTP와 SOCKS5를 한 포트에서 받는다. */
-private class Socks5Server(port: Int) : RelayServer(port, "socks5") {
+private class Socks5Server(port: Int) : RelayServer(port, "socks5", { InternetSource.CELLULAR }) {
     private val socks = Socks5Handler(this)
-    override fun serve(client: Socket, input: BufferedInputStream) = socks.serve(client, input)
+    override fun serve(session: Session, input: BufferedInputStream) = socks.serve(session, input)
 }

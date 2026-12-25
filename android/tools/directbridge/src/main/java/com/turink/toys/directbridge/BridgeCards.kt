@@ -3,7 +3,6 @@ package com.turink.toys.directbridge
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -52,9 +51,8 @@ import com.turink.toys.core.SmallIcon
 import com.turink.toys.core.fill
 
 @Composable
-internal fun HeroCard(state: BridgeUiState, onStart: () -> Unit, onStop: () -> Unit, onErrorAction: (BridgeError) -> Unit) {
+internal fun HeroCard(state: BridgeUiState, today: UsageToday?, onStart: () -> Unit, onStop: () -> Unit, onErrorAction: (BridgeError) -> Unit) {
     val c = LocalBridgeColors.current
-    val context = LocalContext.current
     val on = state.phase == Phase.RUNNING
     val starting = state.phase == Phase.STARTING
     val shape = RoundedCornerShape(28.dp)
@@ -111,7 +109,7 @@ internal fun HeroCard(state: BridgeUiState, onStart: () -> Unit, onStop: () -> U
                         InternetSource.NONE -> R.string.db_hero_meta_internet_none
                     }
                     Chip(stringResource(R.string.db_hero_meta_internet), stringResource(internet))
-                    Chip(stringResource(R.string.db_hero_meta_usage), Formatter.formatShortFileSize(context, state.bytes))
+                    if (today != null) Chip(stringResource(R.string.db_hero_meta_usage), SizeText.short(today.total.total))
                 }
                 val hint = when (state.internet) {
                     InternetSource.WIFI -> R.string.db_hero_hint_wifi
@@ -234,16 +232,10 @@ internal fun GuideCard(open: Boolean, ssid: String, server: String, port: Int) {
         FoldHeader(stringResource(R.string.db_guide_title), expanded) { expanded = !expanded }
         AnimatedVisibility(expanded, enter = Motion.foldEnter, exit = Motion.foldExit) {
             Column {
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp)).background(c.segment).padding(4.dp)) {
-                    listOf(R.string.db_guide_tab_ipad, R.string.db_guide_tab_mac).forEachIndexed { i, label ->
-                        val sel = tab == i
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (sel) c.card else Color.Transparent)
-                            .clickable { tab = i }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(stringResource(label), color = if (sel) c.text else c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+                Segmented(
+                    listOf(stringResource(R.string.db_guide_tab_ipad), stringResource(R.string.db_guide_tab_mac)), tab, c.segment,
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                ) { tab = it }
                 val steps = if (tab == 0) listOf(R.string.db_guide_ipad_1, R.string.db_guide_ipad_2, R.string.db_guide_ipad_3)
                 else listOf(R.string.db_guide_mac_1, R.string.db_guide_mac_2, R.string.db_guide_mac_3, R.string.db_guide_mac_4)
                 steps.forEachIndexed { i, res -> GuideStep(i + 1, stringResource(res), values) }

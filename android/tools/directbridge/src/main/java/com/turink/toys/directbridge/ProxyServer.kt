@@ -7,19 +7,26 @@ import java.io.InputStream
 import java.net.Socket
 import java.net.URI
 
+/** 프록시가 직접 돌려주는 페이지의 문구. */
+class ProxyPage(val title: String, val body: String)
+
+/** 동작 확인 페이지와, 기기를 막은 까닭별로 알리는 페이지. */
+class ProxyPages(val status: ProxyPage, val refusal: (Refusal) -> ProxyPage)
+
 /**
  * 최소 HTTP 프록시.
  * - CONNECT(HTTPS 등): 내용을 열지 않고 양방향으로 그대로 이어 준다.
  * - 일반 HTTP: 요청 줄을 원 서버 형식으로 바꿔 보내고 요청마다 연결을 닫는다.
  * - 프록시 자신에게 온 요청(브라우저로 주소를 직접 연 경우): 동작 확인 페이지를 돌려준다.
+ * - 막은 기기(하루 한도, 접속 끊기): 403으로 거절한다. 일반 HTTP는 까닭을 적은 페이지를 함께 보낸다.
  */
 class HttpProxyHandler(
     private val server: RelayServer,
-    private val statusTitle: String,
-    private val statusBody: String,
+    private val pages: ProxyPages,
 ) {
-    fun serve(client: Socket, input: BufferedInputStream) {
-        var upstream: Socket? = null
+    fun serve(session: RelayServer.Session, input: BufferedInputStream) {
+        val client = session.client
+        var upstream: RelayServer.Upstream? = null
         try {
             client.soTimeout = HEAD_TIMEOUT_MS
             val head = readHead(input) ?: return
@@ -30,18 +37,24 @@ class HttpProxyHandler(
                 return
             }
             val (method, target, version) = parts
+            session.refusal?.let {
+                // CONNECT의 거절 응답은 브라우저가 내용을 보여 주지 않으므로 페이지를 붙이지 않는다.
+                if (method.equals("CONNECT", ignoreCase = true)) respond(client, 403, "Forbidden")
+                else respondPage(client, "403 Forbidden", pages.refusal(it))
+                return
+            }
             if (method.equals("CONNECT", ignoreCase = true)) {
                 val (host, port) = splitHostPort(target, 443) ?: run {
                     respond(client, 400, "Bad Request"); return
                 }
-                upstream = server.connectUpstream(host, port) ?: run {
+                upstream = server.connectUpstream(session, host, port) ?: run {
                     respond(client, 502, "Bad Gateway"); return
                 }
                 client.getOutputStream().apply {
                     write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
                     flush()
                 }
-                server.relay(client, input, upstream)
+                server.relay(session, input, upstream)
             } else if (target.startsWith("http://", ignoreCase = true)) {
                 val uri = try { URI(target) } catch (e: Exception) { null }
                 val host = uri?.host ?: run { respond(client, 400, "Bad Request"); return }
@@ -50,7 +63,7 @@ class HttpProxyHandler(
                     append(uri.rawPath?.ifEmpty { "/" } ?: "/")
                     uri.rawQuery?.let { append('?').append(it) }
                 }
-                upstream = server.connectUpstream(host, port) ?: run {
+                upstream = server.connectUpstream(session, host, port) ?: run {
                     respond(client, 502, "Bad Gateway"); return
                 }
                 val newHead = buildString {
@@ -59,16 +72,18 @@ class HttpProxyHandler(
                         .forEach { append(it).append("\r\n") }
                     append("Connection: close\r\n\r\n")
                 }
-                upstream.getOutputStream().apply {
-                    write(newHead.toByteArray(Charsets.ISO_8859_1))
+                val bytes = newHead.toByteArray(Charsets.ISO_8859_1)
+                upstream.socket.getOutputStream().apply {
+                    write(bytes)
                     flush()
                 }
-                server.relay(client, input, upstream)
+                session.link.add(bytes.size.toLong(), upstream.viaCellular)
+                server.relay(session, input, upstream)
             } else {
-                respondStatusPage(client)
+                respondPage(client, "200 OK", pages.status)
             }
         } finally {
-            upstream?.let { server.closeQuietly(it); server.untrack(it) }
+            upstream?.let { server.closeQuietly(it.socket); session.untrack(it.socket) }
         }
     }
 
@@ -115,19 +130,19 @@ class HttpProxyHandler(
         }
     }
 
-    private fun respondStatusPage(client: Socket) {
+    private fun respondPage(client: Socket, status: String, page: ProxyPage) {
         val body = """
             <!doctype html><html lang="ko"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <title>DirectBridge</title></head>
             <body style="font-family:-apple-system,sans-serif;padding:24px;line-height:1.5">
-            <h2>${escapeHtml(statusTitle)}</h2>
-            <p>${escapeHtml(statusBody)}</p>
+            <h2>${escapeHtml(page.title)}</h2>
+            <p>${escapeHtml(page.body)}</p>
             </body></html>
         """.trimIndent().toByteArray(Charsets.UTF_8)
         try {
             client.getOutputStream().apply {
-                write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
+                write(("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\n" +
                     "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1))
                 write(body)
                 flush()

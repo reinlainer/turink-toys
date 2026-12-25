@@ -9,9 +9,9 @@ import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.SocketAddress
 import java.nio.ByteBuffer
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -23,7 +23,8 @@ class Socks5Handler(private val server: RelayServer) {
 
     private data class Dest(val host: String, val port: Int)
 
-    fun serve(client: Socket, raw: BufferedInputStream) {
+    fun serve(session: RelayServer.Session, raw: BufferedInputStream) {
+        val client = session.client
         client.soTimeout = HANDSHAKE_TIMEOUT_MS
         val input = DataInputStream(raw)
         val out = client.getOutputStream()
@@ -45,15 +46,19 @@ class Socks5Handler(private val server: RelayServer) {
         input.readUnsignedByte()
         val dest = readAddress(input) ?: run { reply(out, REP_ADDRESS_NOT_SUPPORTED); return }
 
+        if (session.refusal != null) {
+            reply(out, REP_NOT_ALLOWED)
+            return
+        }
         when (command) {
-            CMD_CONNECT -> connect(client, input, out, dest)
-            CMD_UDP_ASSOCIATE -> udpAssociate(client, input, out)
+            CMD_CONNECT -> connect(session, input, out, dest)
+            CMD_UDP_ASSOCIATE -> udpAssociate(session, input, out)
             else -> reply(out, REP_COMMAND_NOT_SUPPORTED)
         }
     }
 
-    private fun connect(client: Socket, input: DataInputStream, out: OutputStream, dest: Dest) {
-        val upstream = server.connectUpstream(dest.host, dest.port) ?: run {
+    private fun connect(session: RelayServer.Session, input: DataInputStream, out: OutputStream, dest: Dest) {
+        val upstream = server.connectUpstream(session, dest.host, dest.port) ?: run {
             reply(out, REP_HOST_UNREACHABLE)
             return
         }
@@ -61,28 +66,30 @@ class Socks5Handler(private val server: RelayServer) {
             // 연결 주소는 0.0.0.0:0으로 알린다. 폰이 IPv6로 나간 경우 실제 주소(IPv6)를 넣으면
             // IPv4 응답만 읽는 클라이언트(macOS nc 등)가 남은 바이트를 데이터로 잘못 받는다.
             reply(out, REP_SUCCEEDED)
-            server.relay(client, input, upstream)
+            server.relay(session, input, upstream)
         } finally {
-            server.closeQuietly(upstream)
-            server.untrack(upstream)
+            server.closeQuietly(upstream.socket)
+            session.untrack(upstream.socket)
         }
     }
 
-    private fun udpAssociate(client: Socket, input: DataInputStream, out: OutputStream) {
+    private fun udpAssociate(session: RelayServer.Session, input: DataInputStream, out: OutputStream) {
+        val client = session.client
         // 클라이언트 쪽 소켓은 제어 연결이 들어온 주소(Wi-Fi Direct 또는 루프백)에, 인터넷 쪽 소켓은 기본 경로에 둔다.
         val clientSide = DatagramSocket(InetSocketAddress(client.localAddress, 0))
         val remote = DatagramSocket()
         server.upstreamNetwork?.bindSocket(remote)
-        server.track(clientSide)
-        server.track(remote)
+        session.track(clientSide)
+        session.track(remote)
         // 받는 스레드가 쓰고 돌려주는 스레드가 읽으므로 스레드 사이에 보이도록 원자 참조로 둔다.
         val clientAddr = AtomicReference<SocketAddress?>(null)
+        val relays = ArrayList<Future<*>>(2)
         try {
             reply(out, REP_SUCCEEDED, client.localAddress, clientSide.localPort)
             val executor = server.pool ?: return
 
             // 클라이언트 → 인터넷: 머리(RSV RSV FRAG 주소 포트)를 떼고 보낸다. 조각난 패킷은 버린다.
-            executor.execute {
+            relays += executor.submit {
                 val buf = ByteArray(MAX_DATAGRAM)
                 try {
                     while (true) {
@@ -98,13 +105,13 @@ class Socks5Handler(private val server: RelayServer) {
                         val target = resolve(dest.host) ?: continue
                         val payload = bb.remaining()
                         remote.send(DatagramPacket(bb.array(), bb.position(), payload, target, dest.port))
-                        server.addUsage(client, payload.toLong())
+                        session.link.add(payload.toLong(), server.viaCellular)
                     }
                 } catch (e: IOException) {
                 }
             }
             // 인터넷 → 클라이언트: 보낸 곳의 주소를 머리에 붙여 돌려준다.
-            executor.execute {
+            relays += executor.submit {
                 val buf = ByteArray(MAX_DATAGRAM)
                 try {
                     while (true) {
@@ -116,7 +123,7 @@ class Socks5Handler(private val server: RelayServer) {
                         System.arraycopy(header, 0, data, 0, header.size)
                         System.arraycopy(packet.data, packet.offset, data, header.size, packet.length)
                         clientSide.send(DatagramPacket(data, data.size, to))
-                        server.addUsage(client, packet.length.toLong())
+                        session.link.add(packet.length.toLong(), server.viaCellular)
                     }
                 } catch (e: IOException) {
                 }
@@ -127,8 +134,10 @@ class Socks5Handler(private val server: RelayServer) {
         } finally {
             server.closeQuietly(clientSide)
             server.closeQuietly(remote)
-            server.untrack(clientSide)
-            server.untrack(remote)
+            // 중계 스레드가 마지막 패킷까지 센 뒤에 이 연결을 끝난 것으로 본다.
+            relays.forEach { try { it.get() } catch (e: Exception) { } }
+            session.untrack(clientSide)
+            session.untrack(remote)
         }
     }
 
@@ -184,6 +193,7 @@ class Socks5Handler(private val server: RelayServer) {
         private const val ATYP_DOMAIN = 3
         private const val ATYP_IPV6 = 4
         private const val REP_SUCCEEDED = 0
+        private const val REP_NOT_ALLOWED = 2
         private const val REP_HOST_UNREACHABLE = 4
         private const val REP_COMMAND_NOT_SUPPORTED = 7
         private const val REP_ADDRESS_NOT_SUPPORTED = 8

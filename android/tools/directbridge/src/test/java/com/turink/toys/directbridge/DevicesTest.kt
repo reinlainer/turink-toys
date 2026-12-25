@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
-/** Bonjour 응답에서 기기 이름을 읽고, 그룹 기기 목록·이름·사용량을 한 기기로 잇는지 확인한다. */
+/** Bonjour 응답에서 기기 이름을 읽고, 그룹 기기 목록·이름·IP를 한 기기로 잇는지 확인한다. */
 class DevicesTest {
 
     /** 시험용 응답 메시지. 이름은 라벨로 쓰고, ptr(x)는 앞서 쓴 이름의 위치를 가리키는 압축 포인터다. */
@@ -85,47 +85,45 @@ class DevicesTest {
     }
 
     @Test
-    fun mergesNamesAndUsageByIp() {
+    fun mergesNamesByIp() {
         val clients = listOf(
             GroupClient("A8:BB:CC:00:00:01", "", "192.168.49.10"),
             GroupClient("02:00:00:00:00:00", null, "192.168.49.11"),
             GroupClient("ee:00:00:00:00:02", "Galaxy Tab", null, DeviceKind.TABLET),
         )
         val found = mapOf("192.168.49.10" to FoundName("MacBook Air", DeviceKind.COMPUTER))
-        val usage = mapOf("192.168.49.10" to 1000L, "192.168.49.11" to 5L)
-        val devices = Devices.merge(clients, found, usage) { null }
+        val devices = Devices.merge(clients, found, setOf("192.168.49.10", "192.168.49.11")) { null }
 
         assertEquals(listOf("mac:a8:bb:cc:00:00:01", "ip:192.168.49.11", "mac:ee:00:00:00:00:02"), devices.map { it.key })
         assertEquals("MacBook Air", devices[0].autoName)
-        assertEquals(1000L, devices[0].bytes)
+        assertEquals("192.168.49.10", devices[0].ip)
         assertFalse(devices[0].privateAddress)
         // 감춘 주소는 모르는 것으로 보고 IP로 기억한다.
         assertNull(devices[1].address)
         assertFalse(devices[1].stableKey)
         assertNull(devices[1].autoName)
-        // Wi-Fi Direct로 붙은 기기는 그룹이 알려 준 이름을 쓰고, IP를 모르면 사용량을 나누지 않는다.
+        // Wi-Fi Direct로 붙은 기기는 그룹이 알려 준 이름을 쓰고, 연결해 온 IP가 모두 다른 기기의 것이면 잇지 않는다.
         assertEquals("Galaxy Tab", devices[2].autoName)
-        assertNull(devices[2].bytes)
+        assertNull(devices[2].ip)
         assertTrue(devices[2].privateAddress)
     }
 
     @Test
     fun guessesTheIpOnlyWhenItIsUnambiguous() {
-        val one = Devices.merge(listOf(GroupClient("aa:00:00:00:00:01", null, null)), emptyMap(), mapOf("192.168.49.20" to 7L)) { null }
+        val one = Devices.merge(listOf(GroupClient("aa:00:00:00:00:01", null, null)), emptyMap(), setOf("192.168.49.20")) { null }
         assertEquals("192.168.49.20", one.single().ip)
-        assertEquals(7L, one.single().bytes)
 
         val two = Devices.merge(
             listOf(GroupClient("aa:00:00:00:00:01", null, null), GroupClient("aa:00:00:00:00:02", null, null)),
-            emptyMap(), mapOf("192.168.49.20" to 7L),
+            emptyMap(), setOf("192.168.49.20"),
         ) { null }
-        assertTrue(two.all { it.ip == null && it.bytes == null })
+        assertTrue(two.all { it.ip == null })
     }
 
     @Test
     fun usesRememberedNameWhenTheDeviceDoesNotAnswer() {
         val remembered = FoundName("거실 iPad", DeviceKind.TABLET)
-        val devices = Devices.merge(listOf(GroupClient("aa:00:00:00:00:01", null, "192.168.49.3")), emptyMap(), emptyMap()) {
+        val devices = Devices.merge(listOf(GroupClient("aa:00:00:00:00:01", null, "192.168.49.3")), emptyMap(), emptySet()) {
             if (it == "mac:aa:00:00:00:00:01") remembered else null
         }
         assertEquals("거실 iPad", devices.single().autoName)
@@ -134,7 +132,7 @@ class DevicesTest {
 
     @Test
     fun numbersUnnamedDevicesOnlyWhenThereAreSeveral() {
-        fun device(key: String, auto: String? = null) = ConnectedDevice(key, null, null, auto, DeviceKind.OTHER, null)
+        fun device(key: String, auto: String? = null) = ConnectedDevice(key, null, null, auto, DeviceKind.OTHER)
         val single = Devices.displayNames(listOf(device("a"), device("b", "Mac")), emptyMap(), "새 기기", "새 기기 {n}")
         assertEquals(mapOf("a" to "새 기기", "b" to "Mac"), single)
 

@@ -46,9 +46,10 @@ class ProxyServerTest {
                 }
             }
         }
-        proxyPort = ServerSocket(0).use { it.localPort }
-        proxy = ProxyServer(proxyPort, "DirectBridge", "body")
+        proxy = ProxyServer(0)
+        proxy.listenAddress = InetAddress.getLoopbackAddress()
         proxy.start()
+        proxyPort = proxy.boundPort
     }
 
     @After
@@ -108,7 +109,7 @@ class ProxyServerTest {
 }
 
 /** HTTP 프록시만 받는 시험용 서버. 앱은 [BridgeServer]로 HTTP와 SOCKS5를 한 포트에서 받는다. */
-private class ProxyServer(port: Int, statusTitle: String, statusBody: String) : RelayServer(port, "proxy") {
-    private val http = HttpProxyHandler(this, statusTitle, statusBody)
-    override fun serve(client: Socket, input: BufferedInputStream) = http.serve(client, input)
+private class ProxyServer(port: Int) : RelayServer(port, "proxy", { InternetSource.CELLULAR }) {
+    private val http = HttpProxyHandler(this, testPages())
+    override fun serve(session: Session, input: BufferedInputStream) = http.serve(session, input)
 }
