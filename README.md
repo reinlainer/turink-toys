@@ -655,6 +655,10 @@ strip at the top shows whatever is running. Each tool also gets its own
 notification and app shortcuts, both calling the same actions. The interface
 is in Korean and English and follows the system's per-app language setting.
 
+Download: [turink-toys-android.apk](https://github.com/reinlainer/turink-toys/releases/download/android-latest/turink-toys-android.apk)
+(always the newest version). The [android-latest](https://github.com/reinlainer/turink-toys/releases/tag/android-latest)
+release shows its version and SHA-256.
+
 ### Building
 
 Requires JDK 17 and the Android SDK (set `sdk.dir` in `android/local.properties`
@@ -685,6 +689,12 @@ The Android app is versioned on its own, in `android/app/build.gradle.kts`,
 and marked with `android-v*` tags. Those tags do not match the `v*` pattern of
 the macOS release workflow. Signing keys and their passwords never go into the
 repository; `*.jks`, `*.keystore` and `keystore.properties` are ignored.
+
+The signed APK is published twice: in the release of its own `android-v*` tag,
+and in the `android-latest` release as `turink-toys-android.apk`, which the
+website links to and each version replaces. Create both with `--latest=false`:
+the macOS app reads GitHub's latest release to check for updates, so that has to
+stay a macOS release.
 
 ## Windows client
 

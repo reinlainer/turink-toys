@@ -40,9 +40,9 @@ android {
         applicationId = "com.turink.toys"
         minSdk = 29
         targetSdk = 36
-        // 안드로이드판은 맥 앱과 따로 버전을 매기고 android-v* 태그로 표시한다.
-        versionCode = 1
-        versionName = "0.1.0"
+        // 안드로이드 앱은 맥 앱과 따로 버전을 매기고 android-v* 태그로 표시한다.
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {
