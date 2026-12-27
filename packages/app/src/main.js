@@ -899,23 +899,28 @@ ipcMain.handle('images:initial', () => {
   return { folder, home, appId: bundleId() };
 });
 ipcMain.handle('images:remember', (event, folder) => settings.set('images.lastFolder', folder));
-ipcMain.handle('images:view', () => ({ wheel: 'nav', windowSize: 'first', ...settings.get('images.view', {}) }));
+const VIEW = { wheel: 'nav', windowSize: 'first', names: false };
+ipcMain.handle('images:view', () => ({ ...VIEW, ...settings.get('images.view', {}) }));
 ipcMain.handle('images:setView', (event, view) => {
-  const next = { wheel: 'nav', windowSize: 'first', ...settings.get('images.view', {}), ...view };
+  const next = { ...VIEW, ...settings.get('images.view', {}), ...view };
   settings.set('images.view', next);
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('images:view', next);
   return next;
 });
 
 ipcMain.handle('images:facts', (event, file) => images.facts(file));
+ipcMain.handle('images:photo', (event, { file, wanted }) => images.photo(file, wanted));
 // A video the player cannot decode, such as ProRes, opens in the app macOS
 // would use. Only files the Images screen shows are passed on.
 ipcMain.handle('images:openDefault', (event, file) => {
   if (typeof file !== 'string' || !path.isAbsolute(file) || !core.images.isMedia(file)) return 'refused';
   return shell.openPath(file);
 });
-ipcMain.handle('viewer:open', (event, { file, list }) => viewer.open(file, list && list.length ? list : [file]));
+ipcMain.handle('viewer:open', (event, { file, list, compare }) => viewer.open(file, list && list.length ? list : [file], compare));
 ipcMain.handle('viewer:shown', (event, { file, width, height }) => viewer.shown(file, { width, height }));
+ipcMain.handle('viewer:waiting', () => viewer.waiting());
+ipcMain.handle('viewer:compare', (event, { photos, fresh }) => viewer.compare(photos, fresh));
+ipcMain.handle('viewer:compareEnd', (event, { file, size }) => viewer.compareEnd(file, size));
 ipcMain.handle('viewer:chrome', (event, visible) => viewer.showButtons(visible));
 ipcMain.handle('viewer:fullscreen', () => viewer.toggleFullScreen());
 ipcMain.handle('viewer:close', () => viewer.close());

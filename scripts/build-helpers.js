@@ -22,6 +22,9 @@ const ROOT = path.resolve(__dirname, '..');
 const NATIVE = path.join(ROOT, 'packages', 'core', 'native');
 const { BUILD: OUT, HELPERS } = require(path.join(NATIVE, 'helpers.js'));
 const ICON = path.join(ROOT, 'packages', 'app', 'assets', 'generated', 'icon.icns');
+// The oldest macOS the Electron runtime starts on. The compiler would otherwise
+// target the version of the machine that builds the release.
+const TARGET = `${process.arch === 'x64' ? 'x86_64' : 'arm64'}-apple-macos13.0`;
 
 function sourceVersion(source) {
   const match = /^let VERSION = "([^"]+)"/m.exec(fs.readFileSync(source, 'utf8'));
@@ -39,6 +42,8 @@ function infoPlist(helper, version) {
     CFBundlePackageType: 'APPL',
     CFBundleShortVersionString: version,
     CFBundleVersion: version,
+    // Kept as it is: an installed helper is replaced when this file differs, and
+    // the person then has to grant its permission again.
     LSMinimumSystemVersion: '11.0',
     LSBackgroundOnly: true,
   };
@@ -66,7 +71,7 @@ function build(helper) {
 
   execFileSync(
     '/usr/bin/swiftc',
-    ['-O', '-swift-version', '5', '-o', path.join(contents, 'MacOS', helper.executable), source],
+    ['-O', '-swift-version', '5', '-target', TARGET, '-o', path.join(contents, 'MacOS', helper.executable), source],
     { stdio: 'inherit' }
   );
   fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist(helper, sourceVersion(source)));

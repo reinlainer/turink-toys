@@ -8,7 +8,7 @@
 (function () {
   const thumbURL = (file, size) =>
     `turink-thumb://t/${encodeURIComponent(file)}?s=${Math.round(size * (window.devicePixelRatio || 1))}`;
-  const fileURL = (file) => `turink-image://f/${encodeURIComponent(file)}`;
+  const { fileURL, open: openPhoto, prepare, openingSide } = window.TurinkPhotos;
 
   // "1:42", or "1:02:05" past an hour.
   function clock(seconds) {
@@ -34,6 +34,7 @@
   function createPreview(pane, deps) {
     const { el, icon, t, format, formatBytes } = deps;
     let shown = null;
+    let settling = null;
 
     function stop() {
       for (const media of pane.querySelectorAll('video')) media.pause();
@@ -149,15 +150,21 @@
       img.src = thumbURL(file.path, 512);
       const dims = el('span', null, '…');
       rows.push([t().dimensions, dims]);
-      const full = new Image();
-      full.onload = () => {
-        if (!shown || shown.path !== file.path) return;
-        img.src = full.src;
-        dims.textContent = `${full.naturalWidth} × ${full.naturalHeight}`;
-      };
-      full.src = fileURL(file.path);
-      img.addEventListener('dblclick', () => deps.openViewer(file.path));
       stage.appendChild(img);
+      stage.addEventListener('dblclick', (event) => {
+        if (event.target.tagName === 'IMG') deps.openViewer(file.path);
+      });
+      // The thumbnail is enough while the person runs along the grid.
+      clearTimeout(settling);
+      settling = setTimeout(async () => {
+        const here = () => shown === file && img.isConnected;
+        if (!here()) return;
+        const photo = await openPhoto(file.path, openingSide());
+        if (!photo || !here()) return;
+        img.replaceWith(photo.img);
+        dims.textContent = `${photo.width} × ${photo.height}`;
+        for (const next of deps.beside(file.path)) prepare(next);
+      }, 60);
     }
 
     function showVideo(stage, file, rows, actions) {

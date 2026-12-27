@@ -388,7 +388,7 @@ The window has one screen per area rather than one per task:
 | Disk Cleanup | `disk.targets` and `disk.report` as one sized list, `disk.clean` on the selection, and `disk.restore` from the list of recent cleanups |
 | Applications | `apps.list` with icons and search, `apps.uninstall` on the selection, `apps.cleanup` for unfinished removals, and `apps.restore` from the list of recent removals |
 | Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. The lid setting runs under the macOS administrator prompt until switching without the password is allowed, which the card offers the first time and can undo |
-| Images | `images.list` as subfolders and thumbnails beside a large preview, sorted by name, date or kind; `images.count` fills each folder tile with photos from inside it and a count that includes its subfolders; `images.select` and `images.selected` for the items gathered across folders, shown in a strip under the path; `images.copy` and `images.move` to send them on, `images.trash` and `images.restore` behind ⌘⌫ and Undo; `images.default-app` and `images.set-default-app` behind View Options |
+| Images | `images.list` as subfolders and thumbnails beside a large preview, sorted by name, date or kind; `images.count` fills each folder tile with photos from inside it and a count that includes its subfolders; `images.select` and `images.selected` for the items gathered across folders, shown in a strip under the path, with two to four photos compared side by side; `images.copy` and `images.move` to send them on, `images.trash` and `images.restore` behind ⌘⌫ and Undo; `images.default-app` and `images.set-default-app` behind View Options |
 | Claude | `claude.list` as one row each with its state, `claude.create`, `claude.open`, `claude.rename`, `claude.quit` and `claude.remove`. Rows can be dragged into order with `claude.reorder`, below the default one. The email a Claude signs in with is entered here and is not part of any task |
 | More | Small tools as cards, currently `mouse.status` and `mouse.reverse` as one switch. A tool moves to a screen of its own once it grows |
 
@@ -418,11 +418,28 @@ every photo. It shows the photo alone; the file name, zoom and buttons appear at
 the top edge and the folder's thumbnails at the bottom edge when the pointer
 goes there. Arrow keys, a mouse wheel notch or a sideways trackpad swipe turn
 one page; a pinch, ⌘ + wheel or a double-click zooms around the pointer; P
-selects the photo and ⌘⌫ moves it to the Trash. Full screen covers the current
+selects the photo and ⌘⌫ moves it to the Trash. N, the button at the top or View
+Options keeps the file name over the photo, and a long name is cut in the middle
+so the end that tells an edited copy apart stays. Full screen covers the current
 screen in place rather than moving to a desktop of its own. JPEG, PNG, GIF,
 WebP, AVIF and BMP are drawn directly; HEIC, TIFF and camera RAW files are
-converted with the macOS `sips` tool and thumbnails come from Quick Look, both
-cached under `~/Library/Caches/Turink Toys/images`.
+converted with the macOS `sips` tool and thumbnails come from Quick Look. A large
+photo is shown from a copy about the size of the window, drawn by a small native
+helper, and from its own pixels once it is zoomed in beyond that copy. All of
+these are cached under `~/Library/Caches/Turink Toys/images`.
+
+C compares photos in the same window, from the Images screen or from the viewer.
+Two to four selected photos are compared, together with the one on screen in the
+viewer; otherwise the current photo is compared with the next one. They are
+placed side by side, one above the other or two by two, whichever shows them
+largest, and photos of different resolutions are matched in size. Zooming and
+moving apply to all of them. Holding ⌥ moves or zooms one photo on its own,
+which lines a cropped copy up with its original; the alignment then holds
+through zooming, moving and resizing the window, and an ⌥ double-click undoes
+it. C goes back to one photo and Esc to where the comparison began.
+
+The size remembered for the viewer window is the last one set by hand; sizes the
+app chooses to fit a photo or a comparison are not remembered.
 
 Videos and PDFs sit among the photos. A video plays in the preview and in the
 viewer, served in ranges so seeking does not wait for the whole file; H.264 and

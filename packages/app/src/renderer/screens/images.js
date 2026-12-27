@@ -5,11 +5,13 @@
 // the list is shown; the preview beside it shows the focused item large.
 // Reading a folder, counting what its subfolders hold, selecting and copying or
 // moving all go through images.* tasks, so the command line and an agent see
-// the same folders and the same selection. Double-clicking opens the viewer.
+// the same folders and the same selection. Double-clicking opens the viewer,
+// which also compares two to four of the photos.
 
 (function () {
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
   const { createPreview, countLine, clock, thumbURL } = window.TurinkImagesPreview;
+  const { compareTargets, MAX_COMPARED } = window.TurinkViewerMath;
 
   const folderKey = (file) => `folder:${file}`;
   const isFolderKey = (key) => typeof key === 'string' && key.startsWith('folder:');
@@ -88,7 +90,7 @@
         selected: null,
         tile: local.get('tile', 132),
         sort: local.get('sort', 'name'),
-        view: { wheel: 'nav', windowSize: 'first' },
+        view: { wheel: 'nav', windowSize: 'first', names: false },
       };
 
       // ------------------------------------------------ layout
@@ -334,6 +336,11 @@
           if (here !== picked.length) count.appendChild(el('span', 'images-strip-here', format(t().inThisFolder, { count: here })));
         }
 
+        const photos = pickedPhotos();
+        const pair = stripButton('compare', t().compare, comparable(photos) ? t().compareTip : t().compareLimit, () => openCompare(photos));
+        // Not disabled outright, which would fade the reason along with it.
+        pair.classList.toggle('off', !comparable(photos));
+        pair.setAttribute('aria-disabled', String(!comparable(photos)));
         const finder = stripButton('finder', s().files.reveal, s().files.reveal, () => files.reveal(picked));
         const share = stripButton('share', s().files.share, s().files.share, () => files.share(picked, share));
         const send = stripButton('move', t().send, t().sendTip, (event) => {
@@ -359,7 +366,7 @@
         });
         more.classList.add('icon-only');
         for (const b of [finder, share, send, more]) b.disabled = none;
-        pickStrip.append(clear, count, only, el('span', 'images-spacer'), finder, share, send, more);
+        pickStrip.append(clear, count, only, el('span', 'images-spacer'), pair, finder, share, send, more);
       }
 
       // ------------------------------------------------ status bar
@@ -696,6 +703,12 @@
         format,
         formatBytes,
         isPicked,
+        // The photos the arrow keys lead to next.
+        beside: (file) => {
+          const list = items();
+          const at = list.findIndex((i) => i.path === file);
+          return [list[at + 1], list[at - 1]].filter((i) => i && isPhoto(i)).map((i) => i.path);
+        },
         togglePick: (file) => togglePick(file),
         openViewer: (file) => openViewer(file),
         openFolder: (folder) => openFolder(folder),
@@ -852,12 +865,14 @@
         if (!isPicked(key) || state.picks.length < 2) select(key);
         const paths = targetsOf(key);
         const picked = isPicked(key);
+        const photos = paths.length > 1 ? pickedPhotos() : [];
         files.menu({
           kind: 'file',
           paths,
           picked,
           handlers: {
             openViewer: () => openViewer(key),
+            compare: comparable(photos) ? () => openCompare(photos) : null,
             openDefault: () => openDefault(paths),
             pick: () => (picked ? changePicks([], paths) : changePicks([key], [])),
             copyTo: () => transfer('copy', paths),
@@ -1021,6 +1036,30 @@
         window.turink.openViewer(file, items().map((i) => i.path));
       }
 
+      const isPhoto = (item) => item.type === 'photo';
+      const pickedPhotos = () => state.picks.filter(isPhoto).map((p) => p.path);
+      const comparable = (photos) => photos.length >= 2 && photos.length <= MAX_COMPARED;
+
+      function openCompare(photos, stand = null) {
+        if (!comparable(photos)) return;
+        preview.stop();
+        window.turink.openViewer(photos[0], items().map((i) => i.path), { files: photos, stand });
+      }
+
+      // The strip's button and the menu compare what is picked; the key also
+      // finds something to compare when that is not two to four photos.
+      function compare() {
+        const focused = itemOf(state.selected);
+        const found = compareTargets({
+          picks: pickedPhotos(),
+          list: items().filter(isPhoto).map((i) => i.path),
+          current: focused && isPhoto(focused) ? focused.path : null,
+          from: 'grid',
+        });
+        if (found.files) openCompare(found.files, found.stand);
+        else ctx.toast(found.reason === 'many' ? t().compareMany : t().compareFew);
+      }
+
       // The viewer may have selected items or moved some to the Trash, so the
       // list is read again before the last item seen is highlighted.
       async function focusFile(file) {
@@ -1099,6 +1138,7 @@
             box.appendChild(item);
           }
           box.appendChild(el('div', 'images-menu-sep'));
+          box.appendChild(menuItem(t().names, () => set({ names: !state.view.names }), { on: Boolean(state.view.names) }));
           box.appendChild(menuItem(t().defaultApp, defaultAppSheet));
         });
       }
@@ -1190,6 +1230,7 @@
         }
         // By key position, so a Korean input source does not turn P into "ㅔ".
         else if (e.code === 'KeyP' && !e.metaKey) togglePick(state.selected);
+        else if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) compare();
         else return;
         e.preventDefault();
       });

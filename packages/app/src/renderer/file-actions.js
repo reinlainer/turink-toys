@@ -43,16 +43,17 @@
       drag: (paths) => window.turink.dragFiles(paths),
     };
 
-    // spec: { paths, kind: 'file' | 'folder', picked, handlers }. Handlers the
-    // caller leaves out are left out of the menu, so the viewer, which has no
-    // folder to copy to, shows only what it can do.
+    // spec: { paths, kind: 'file' | 'folder', picked, handlers, keys }. Handlers
+    // the caller leaves out are left out of the menu, so the viewer, which has
+    // no folder to copy to, shows only what it can do. keys: false leaves out
+    // the shortcuts where they do not work.
     async function menu(spec, at) {
       const s = f();
       const h = spec.handlers || {};
       const paths = spec.paths;
       const many = paths.length > 1;
       const entries = [];
-      const add = (id, label, accelerator, run) => entries.push({ id, label, accelerator, run });
+      const add = (id, label, accelerator, run) => entries.push({ id, label, accelerator: spec.keys === false ? null : accelerator, run });
       const sep = () => entries.length && entries[entries.length - 1].type !== 'separator' && entries.push({ type: 'separator' });
 
       if (spec.kind === 'folder') {
@@ -63,6 +64,7 @@
       } else {
         if (many) entries.push({ header: format(s.selectedHead, { count: paths.length }) });
         if (!many && h.openViewer) add('viewer', s.openViewer, 'Return', h.openViewer);
+        if (h.compare) add('compare', s.compare, 'C', h.compare);
         if (h.openDefault) add('default', s.openDefault, null, h.openDefault);
         sep();
         add('reveal', s.reveal, 'Alt+Cmd+R', () => actions.reveal(paths));

@@ -2,8 +2,8 @@
 
 // The viewer window: one photo filling the window, the folder's other photos a
 // key or a swipe away, videos and PDFs among them shown in place, and every control kept at the edges until the pointer
-// goes there. Selecting and moving to the Trash run the same images.* tasks as
-// the Images screen.
+// goes there. Two to four photos can share the window to be compared. Selecting
+// and moving to the Trash run the same images.* tasks as the Images screen.
 
 (function () {
   const { el } = window.TurinkDom;
@@ -15,18 +15,22 @@
     port: document.getElementById('viewport'),
     photo: document.getElementById('photo'),
     media: document.getElementById('media'),
+    compare: document.getElementById('compare'),
     badge: document.getElementById('badge'),
+    name: document.getElementById('name'),
     top: document.getElementById('edge-top'),
     title: document.getElementById('title'),
     zoom: document.getElementById('zoom'),
     lock: document.getElementById('lock'),
+    names: document.getElementById('names'),
+    pair: document.getElementById('pair'),
     pick: document.getElementById('pick'),
     full: document.getElementById('full'),
     strip: document.getElementById('strip'),
     hud: document.getElementById('hud'),
   };
 
-  const imageURL = (file) => `turink-image://f/${encodeURIComponent(file)}`;
+  const photos = window.TurinkPhotos;
   const thumbURL = (file) => `turink-thumb://t/${encodeURIComponent(file)}?s=128`;
   const format = (template, params) =>
     String(template || '').replace(/\{(\w+)\}/g, (m, k) => (params && params[k] !== undefined ? params[k] : m));
@@ -44,13 +48,16 @@
   // The same Finder, clipboard and Share actions as the Images screen, with
   // its notices shown in the viewer's own heads-up label.
   const files = window.TurinkFileActions.create({ strings: () => words, toast: (text) => hud(text), format });
-  let view = { wheel: 'nav' };
+  let view = { wheel: 'nav', names: false };
   const state = {
     list: [],
     index: -1,
-    photo: null, // { width, height } of the photo on screen
+    photo: null, // the photo on screen, as TurinkPhotos.open answers
     pos: { scale: 1, cx: 0, cy: 0 },
     mode: 'fit',
+    // Where the photo was before a comparison, kept until it is moved again,
+    // so the sizes the window passes through on the way back do not shift it.
+    held: null,
     keepZoom: false,
     picks: new Set(),
     lastTrash: null,
@@ -59,23 +66,73 @@
   const current = () => state.list[state.index] || null;
   const port = () => ({ width: ui.port.clientWidth, height: ui.port.clientHeight });
 
+  const compare = window.TurinkViewerCompare.create({
+    layer: ui.compare,
+    port,
+    el,
+    strings: () => t,
+    format,
+    nameTag,
+    hud: (text) => hud(text),
+    onReading: (reading) => (reading ? hud(t.reading, Infinity) : hideHud()),
+    onChange: () => {
+      if (!compare.active) return;
+      ui.port.classList.toggle('grab', compare.grabbable);
+      renderZoom();
+    },
+  });
+
   // ------------------------------------------------ drawing
+
+  // A name whose middle gives way when there is no room for all of it.
+  function cutName(name) {
+    const [head, tail] = math.splitName(name);
+    const cut = el('span', 'cut');
+    if (head) cut.appendChild(el('span', 'cut-head', head));
+    cut.appendChild(el('span', 'cut-tail', tail));
+    return cut;
+  }
+
+  function nameTag(node, name, size) {
+    node.textContent = '';
+    node.appendChild(cutName(name));
+    if (size) node.appendChild(el('span', 'name-size', size));
+  }
 
   function render() {
     if (!state.photo) return;
     const { scale, cx, cy } = state.pos;
     const w = state.photo.width;
     const h = state.photo.height;
-    ui.photo.style.width = `${w}px`;
-    ui.photo.style.height = `${h}px`;
     ui.photo.style.transform = `translate(${cx - (w * scale) / 2}px, ${cy - (h * scale) / 2}px) scale(${scale})`;
     ui.photo.style.imageRendering = scale >= 3 ? 'pixelated' : 'auto';
     ui.port.classList.toggle('grab', math.larger(state.pos, state.photo, port()));
     renderZoom();
+    sharpener.check(state.photo, scale);
   }
+
+  // Puts a photo that has been read in the window, in place of the last one.
+  function place(photo) {
+    const { img } = photo;
+    img.id = 'photo';
+    img.className = 'photo';
+    img.style.width = `${photo.width}px`;
+    img.style.height = `${photo.height}px`;
+    img.hidden = ui.photo.hidden;
+    ui.photo.replaceWith(img);
+    ui.photo = img;
+    state.photo = photo;
+  }
+
+  const sharpener = photos.sharpener((photo, sharper) => {
+    if (state.photo !== photo) return;
+    place(sharper);
+    render();
+  });
 
   function setMode(mode, quiet) {
     if (!state.photo) return;
+    state.held = null;
     state.mode = mode;
     state.pos = math.modeView(mode, state.photo, port());
     render();
@@ -84,6 +141,7 @@
 
   function zoomAt(next, point, quiet) {
     if (!state.photo) return;
+    state.held = null;
     state.pos = math.zoomAt(state.pos, next, point, state.photo, port());
     state.mode = math.modeOf(state.pos, state.photo, port());
     render();
@@ -94,43 +152,55 @@
     if (!state.photo) return;
     if (state.mode === 'fit' || state.mode === 'width') setMode(state.mode, true);
     else {
-      state.pos = math.clamp(state.pos, state.photo, port());
+      state.pos = math.clamp(state.held || state.pos, state.photo, port());
       render();
     }
   }
 
   function renderZoom() {
-    const percent = Math.round(state.pos.scale * 100);
-    ui.zoom.textContent =
-      state.mode === 'fit' ? format(t.fit, { percent }) : state.mode === 'width' ? format(t.width, { percent }) : format(t.zoom, { percent });
+    const percent = compare.active ? compare.percent : Math.round(state.pos.scale * 100);
+    const mode = compare.active ? compare.mode : state.mode;
+    ui.zoom.textContent = mode === 'fit' ? format(t.fit, { percent }) : mode === 'width' ? format(t.width, { percent }) : format(t.zoom, { percent });
+  }
+
+  function tool(button, name, title, on) {
+    button.textContent = '';
+    button.appendChild(icon(name, null, 15));
+    button.title = title;
+    button.classList.toggle('on', Boolean(on));
   }
 
   function renderChrome() {
     const file = current();
     if (!file) return;
+    const comparing = compare.active;
+    document.body.classList.toggle('comparing', comparing);
     ui.title.textContent = '';
-    ui.title.append(
-      el('b', null, baseName(file)),
-      el('span', null, format(t.position, { index: state.index + 1, count: state.list.length }))
-    );
-    const size = state.photo || state.media;
-    if (size && size.width) ui.title.appendChild(el('span', null, `${size.width} × ${size.height}`));
-    document.title = baseName(file);
+    if (comparing) {
+      const heading = format(t.compareTitle, { count: compare.files.length });
+      ui.title.appendChild(el('b', null, heading));
+      document.title = heading;
+    } else {
+      const name = el('b');
+      name.appendChild(cutName(baseName(file)));
+      ui.title.append(name, el('span', 'title-place', format(t.position, { index: state.index + 1, count: state.list.length })));
+      const size = state.photo || state.media;
+      if (size && size.width) ui.title.appendChild(el('span', 'title-size', `${size.width} × ${size.height}`));
+      document.title = baseName(file);
+    }
+    ui.name.hidden = comparing || !view.names;
+    nameTag(ui.name, baseName(file));
 
-    ui.lock.textContent = '';
-    ui.lock.appendChild(icon('lock', null, 15));
-    ui.lock.title = t.keepZoom;
-    ui.lock.classList.toggle('on', state.keepZoom);
+    tool(ui.lock, 'lock', t.keepZoom, state.keepZoom);
+    tool(ui.names, 'tag', t.names, comparing ? compare.names : view.names);
+    tool(ui.pair, 'compare', comparing ? t.compareLeave : t.compare, comparing);
+    tool(ui.full, 'expand', t.fullScreen);
 
     const picked = state.picks.has(file);
     ui.pick.textContent = '';
     ui.pick.append(icon(picked ? 'check' : 'pick', null, 15), el('span', null, picked ? t.selected : t.select));
     ui.pick.classList.toggle('on', picked);
     ui.pick.title = `${picked ? t.selected : t.select} (P)`;
-
-    ui.full.textContent = '';
-    ui.full.appendChild(icon('expand', null, 15));
-    ui.full.title = t.fullScreen;
 
     ui.badge.textContent = '';
     if (picked) {
@@ -170,29 +240,30 @@
   }
 
   let hudTimer = null;
-  function hud(text) {
+  function hud(text, time = 900) {
     ui.hud.textContent = text;
     ui.hud.classList.add('show');
     clearTimeout(hudTimer);
-    hudTimer = setTimeout(() => ui.hud.classList.remove('show'), 900);
+    if (time !== Infinity) hudTimer = setTimeout(hideHud, time);
+  }
+  function hideHud() {
+    clearTimeout(hudTimer);
+    ui.hud.classList.remove('show');
   }
 
   // ------------------------------------------------ loading
 
-  // The photos either side are decoded ahead, so turning the page shows the
-  // next one without a wait.
-  const ahead = new Map();
+  // The photo on screen and those either side are kept decoded, so turning the
+  // page shows the next one without a wait.
+  const ahead = new Map(); // file → the promise of its photo
   function prefetch() {
     const keep = new Set();
-    for (const offset of [1, -1, 2, -2]) {
+    for (const offset of [0, 1, -1, 2, -2]) {
       const file = state.list[state.index + offset];
       if (!file || typeOf(file) !== 'photo') continue;
       keep.add(file);
       if (!ahead.has(file)) {
-        const img = new Image();
-        img.src = imageURL(file);
-        img.decode().catch(() => {});
-        ahead.set(file, img);
+        ahead.set(file, photos.open(file, photos.sideOf(port())));
       }
     }
     for (const file of ahead.keys()) if (!keep.has(file)) ahead.delete(file);
@@ -214,13 +285,13 @@
     state.index = index;
     state.photo = null;
     ui.photo.hidden = true;
-    ui.photo.removeAttribute('src');
+    sharpener.stop();
     ui.media.textContent = '';
     ui.media.hidden = false;
     document.body.classList.add('media-mode');
     if (typeOf(file) === 'pdf') {
       const pages = el('iframe');
-      pages.src = `${imageURL(file)}#toolbar=0&navpanes=0&view=FitH`;
+      pages.src = `${photos.fileURL(file)}#toolbar=0&navpanes=0&view=FitH`;
       pages.title = baseName(file);
       ui.media.appendChild(pages);
       window.turink.viewerShown(file, 850, 1100);
@@ -228,7 +299,7 @@
       const video = el('video');
       video.controls = true;
       video.autoplay = true;
-      video.src = imageURL(file);
+      video.src = photos.fileURL(file);
       video.addEventListener('loadedmetadata', () => {
         if (token !== loading) return;
         state.media = { width: video.videoWidth, height: video.videoHeight };
@@ -256,39 +327,41 @@
     prefetch();
   }
 
-  function show(index, { opening = false } = {}) {
+  async function show(index, { opening = false } = {}) {
     if (index < 0 || index >= state.list.length) return;
     const file = state.list[index];
     const token = ++loading;
+    compare.finish();
+    state.held = null;
     if (typeOf(file) !== 'photo') return showMedia(index, file, token);
     const keep = !opening && state.keepZoom && state.photo;
-    const img = new Image();
-    img.onload = () => {
-      if (token !== loading) return;
-      clearMedia();
-      state.index = index;
-      state.photo = { width: img.naturalWidth, height: img.naturalHeight };
-      ui.photo.src = img.src;
-      if (keep && (state.mode === 'free' || state.mode === 'actual')) {
-        state.pos = math.clamp(state.pos, state.photo, port());
-        render();
-      } else {
-        setMode(keep && state.mode === 'width' ? 'width' : 'fit', true);
-      }
+    if (!ahead.has(file)) ahead.set(file, photos.open(file, opening ? Math.max(photos.sideOf(port()), photos.openingSide()) : photos.sideOf(port())));
+    const photo = await ahead.get(file);
+    if (token !== loading) return;
+    sharpener.stop();
+    clearMedia();
+    state.index = index;
+    if (!photo) {
+      ahead.delete(file);
+      // Not the last photo under this one's name.
+      state.photo = null;
+      state.media = null;
+      ui.photo.hidden = true;
       renderChrome();
-      prefetch();
-      // The main process sizes the window from the photo's own size; the
-      // photo is fitted again when the window settles.
-      window.turink.viewerShown(file, state.photo.width, state.photo.height);
-    };
-    img.onerror = () => {
-      if (token !== loading) return;
-      clearMedia();
-      state.index = index;
-      renderChrome();
-      hud(t.failed);
-    };
-    img.src = imageURL(file);
+      return hud(t.failed, SENTENCE);
+    }
+    place(photo);
+    if (keep && (state.mode === 'free' || state.mode === 'actual')) {
+      state.pos = math.clamp(state.pos, state.photo, port());
+      render();
+    } else {
+      setMode(keep && state.mode === 'width' ? 'width' : 'fit', true);
+    }
+    renderChrome();
+    // The main process sizes the window from the photo's own size; the photo is
+    // fitted again when the window settles.
+    window.turink.viewerShown(file, photo.width, photo.height);
+    prefetch();
   }
 
   function step(delta) {
@@ -303,11 +376,108 @@
     state.picks = new Set(outcome.ok ? outcome.result.images.map((image) => image.path) : []);
   }
 
+  // ------------------------------------------------ comparing
+
+  // A sentence takes longer to read than a percentage.
+  const SENTENCE = 3200;
+
+  function toggleCompare() {
+    if (compare.pending) {
+      if (!pendingFresh) compare.cancel();
+    } else if (compare.active) leaveCompare();
+    else startCompare();
+  }
+
+  let pendingFresh = false;
+  async function startCompare() {
+    const file = current();
+    if (!file) return;
+    // The Images screen may have changed the selection since.
+    await loadPicks();
+    if (file !== current() || compare.active || compare.pending) return;
+    const isPhoto = (one) => typeOf(one) === 'photo';
+    const found = math.compareTargets({
+      picks: [...state.picks].filter(isPhoto),
+      list: state.list.filter(isPhoto),
+      current: isPhoto(file) ? file : null,
+      from: 'viewer',
+    });
+    if (!found.files) return hud(found.reason === 'many' ? t.compareMany : t.compareFew, SENTENCE);
+    showCompare(found.files, { stand: found.stand });
+  }
+
+  // fresh is a comparison asked for from the Images screen, which has no photo
+  // on screen to begin from.
+  async function showCompare(files, { stand = null, fresh = false } = {}) {
+    pendingFresh = fresh;
+    const main = fresh || !state.photo ? -1 : files.indexOf(current());
+    if (!(await compare.begin(files, { main, from: state.pos, fresh }))) return;
+    loading += 1;
+    for (const v of ui.media.querySelectorAll('video')) v.pause();
+    ui.photo.hidden = true;
+    ui.media.hidden = true;
+    if (ui.strip.classList.contains('show')) showEdges(ui.top.classList.contains('show'), false);
+    renderChrome();
+    const notes = [];
+    if (stand) notes.push(stand === 'next' ? t.compareNext : t.comparePrevious);
+    if (!compare.aligned()) notes.push(t.compareAlign);
+    if (notes.length) hud(notes.join('\n'), SENTENCE + (notes.length - 1) * 1600);
+  }
+
+  // Back to one photo: the one that was on screen, or the first of those
+  // compared when the Images screen asked for them.
+  function leaveCompare() {
+    const file = current();
+    const { fresh } = compare;
+    hideHud();
+    if (typeOf(file) !== 'photo') {
+      window.turink.viewerCompareEnd(file, null);
+      compare.leave(-1, null, () => {
+        ui.media.hidden = false;
+      });
+      return renderChrome();
+    }
+    const main = compare.files.indexOf(file);
+    if (fresh) {
+      const photo = compare.photoOf(file);
+      if (!photo) {
+        window.turink.viewerCompareEnd(file, null);
+        compare.clear();
+        return show(state.index, { opening: true });
+      }
+      clearMedia();
+      ui.photo.hidden = true;
+      // The one in the comparison stays there until it has grown into place.
+      const img = photo.img.cloneNode();
+      img.decode().catch(() => {});
+      place({ ...photo, img });
+      setMode('fit', true);
+    } else state.held = state.pos;
+    window.turink.viewerCompareEnd(file, state.photo);
+    compare.leave(main, () => state.pos, () => {
+      ui.photo.hidden = !state.photo;
+      refit();
+    });
+    refit();
+    renderChrome();
+    prefetch();
+  }
+
+  // On in every window until turned off; the names over compared photos come
+  // back with the next comparison.
+  async function toggleNames() {
+    if (compare.active) compare.toggleNames();
+    else {
+      view = await window.turink.setImagesView({ names: !view.names });
+      hud(view.names ? t.namesOn : t.namesOff);
+    }
+    renderChrome();
+  }
+
   // ------------------------------------------------ actions
 
   let selecting = Promise.resolve();
-  function togglePick() {
-    const file = current();
+  function togglePick(file = current()) {
     if (!file) return;
     const off = state.picks.has(file);
     selecting = selecting
@@ -356,8 +526,9 @@
   }
 
   async function toggleFullScreen() {
-    await window.turink.viewerFullScreen();
+    const full = await window.turink.viewerFullScreen();
     hideEdges();
+    if (!full && compare.active) compare.refitWindow();
   }
 
   // ------------------------------------------------ edges
@@ -365,12 +536,13 @@
   let edgeTimer = null;
   function showEdges(top, bottom) {
     clearTimeout(edgeTimer);
+    bottom = bottom && !compare.active;
+    document.body.classList.toggle('edge', top);
     if (top !== ui.top.classList.contains('show')) window.turink.viewerChrome(top);
     ui.top.classList.toggle('show', top);
     const wasBottom = ui.strip.classList.contains('show');
     ui.strip.classList.toggle('show', bottom);
     if (bottom && !wasBottom) renderStrip();
-    ui.badge.style.opacity = top ? 0 : 1;
   }
   function hideEdges() {
     showEdges(false, false);
@@ -410,6 +582,7 @@
     'wheel',
     (e) => {
       e.preventDefault();
+      if (compare.active) return compare.onWheel(e, wheel.interpret);
       if (!state.photo) {
         const file = current();
         if (!file || typeOf(file) !== 'video') return;
@@ -423,6 +596,7 @@
       const intent = wheel.interpret(e, { zoomed, wheel: view.wheel }, performance.now());
       if (intent.type === 'zoom') zoomAt(state.pos.scale * intent.factor, point);
       else if (intent.type === 'pan') {
+        state.held = null;
         state.pos = math.pan(state.pos, intent.dx, intent.dy, state.photo, port());
         state.mode = 'free';
         render();
@@ -432,6 +606,7 @@
   );
 
   ui.port.addEventListener('dblclick', (e) => {
+    if (compare.active) return compare.onDoubleClick(e);
     if (!state.photo) return;
     if (state.mode !== 'fit') return setMode('fit');
     const r = ui.port.getBoundingClientRect();
@@ -440,12 +615,16 @@
   });
 
   ui.port.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || !state.photo) return;
+    if (e.button !== 0 || (!state.photo && !compare.active)) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const start = state.pos;
+    const drag = compare.active ? compare.onMouseDown(e) : null;
+    if (compare.active && !drag) return;
     ui.port.classList.add('grabbing');
     const move = (m) => {
+      if (drag) return drag(m.clientX - startX, m.clientY - startY);
+      state.held = null;
       state.pos = math.pan(start, m.clientX - startX, m.clientY - startY, state.photo, port());
       if (math.larger(state.pos, state.photo, port())) state.mode = 'free';
       render();
@@ -459,22 +638,40 @@
     document.addEventListener('mouseup', up);
   });
 
-  ui.zoom.addEventListener('click', () => setMode(state.mode === 'fit' ? 'actual' : 'fit'));
+  ui.zoom.addEventListener('click', () => {
+    if (compare.active) compare.setMode(compare.mode === 'fit' ? 'actual' : 'fit');
+    else setMode(state.mode === 'fit' ? 'actual' : 'fit');
+  });
+  ui.names.addEventListener('click', toggleNames);
+  ui.pair.addEventListener('click', toggleCompare);
   ui.lock.addEventListener('click', toggleKeepZoom);
-  ui.pick.addEventListener('click', togglePick);
+  ui.pick.addEventListener('click', () => togglePick());
 
   // Right-clicking the photo offers what can be done with the file itself.
   document.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (compare.active) {
+      const under = compare.fileAt(e.clientX, e.clientY);
+      // The shortcuts would not know which photo is meant, so none are shown.
+      if (!under) return;
+      files.menu({
+        kind: 'file',
+        paths: [under],
+        picked: state.picks.has(under),
+        keys: false,
+        handlers: { openDefault: () => window.turink.openDefault(under), pick: () => togglePick(under) },
+      });
+      return;
+    }
     const file = current();
     if (!file) return;
-    e.preventDefault();
     files.menu({
       kind: 'file',
       paths: [file],
       picked: state.picks.has(file),
       handlers: {
         openDefault: () => window.turink.openDefault(file),
-        pick: togglePick,
+        pick: () => togglePick(file),
         trash,
       },
     });
@@ -486,6 +683,10 @@
     // Letter shortcuts are read by key position, because with a Korean input
     // source the P key reports "ㅔ" rather than "p".
     const code = e.code;
+    if (compare.active || compare.pending) {
+      if (compareKey(e)) e.preventDefault();
+      return;
+    }
     const center = { x: port().width / 2, y: port().height / 2 };
     if (e.metaKey && e.altKey && code === 'KeyC') {
       if (current()) files.copyPath([current()]);
@@ -515,21 +716,61 @@
     else if (code === 'KeyL') toggleKeepZoom();
     else if (code === 'KeyP') togglePick();
     else if (code === 'KeyF') toggleFullScreen();
+    else if (code === 'KeyN' && plain(e)) toggleNames();
+    else if (code === 'KeyC' && plain(e)) toggleCompare();
     else return;
     e.preventDefault();
   });
 
-  window.addEventListener('resize', refit);
+  // A key held down would switch back and forth.
+  const plain = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat;
+
+  // There is no list to page through while comparing, and what acts on one
+  // file has no single photo to act on, so those keys are left alone.
+  function compareKey(e) {
+    const { key: k, code } = e;
+    if (k === ' ') window.turink.closeViewer();
+    else if (k === 'Escape') {
+      if (compare.pending ? pendingFresh : compare.fresh) window.turink.closeViewer();
+      else toggleCompare();
+    } else if (code === 'KeyC' && plain(e)) toggleCompare();
+    else if (compare.pending) return false;
+    else if (k === '=' || k === '+') compare.zoom(1.25);
+    else if (k === '-') compare.zoom(1 / 1.25);
+    else if (e.metaKey) return false;
+    else if (k === '1') compare.setMode('fit');
+    else if (k === '0') compare.setMode('actual');
+    else if (code === 'KeyF') toggleFullScreen();
+    else if (code === 'KeyN' && plain(e)) toggleNames();
+    else return false;
+    return true;
+  }
+
+  window.addEventListener('resize', () => {
+    if (!compare.active) refit();
+    if (compare.active || compare.leaving) compare.resize();
+  });
 
   // ------------------------------------------------ start
 
-  window.turink.onViewerLoad(async ({ file, list }) => {
+  window.turink.onViewerLoad(async ({ file, list, compare: asked }) => {
     state.list = list && list.length ? list.slice() : [file];
+    // Photos picked in other folders are not in the list to page through, so
+    // they become a list of their own.
+    if (asked && !state.list.includes(file)) state.list = asked.files.slice();
     state.lastTrash = null;
+    compare.cancel();
     await loadPicks();
-    show(Math.max(0, state.list.indexOf(file)), { opening: true });
+    const index = Math.max(0, state.list.indexOf(file));
+    if (!asked) return show(index, { opening: true });
+    loading += 1;
+    state.index = index;
+    showCompare(asked.files, { stand: asked.stand, fresh: true });
   });
-  window.turink.onImagesView((next) => (view = next));
+  window.turink.onImagesView((next) => {
+    view = next;
+    renderChrome();
+  });
 
   (async () => {
     const strings = await window.turink.strings();

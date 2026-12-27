@@ -41,12 +41,25 @@
   .edge-top.show { opacity: 1; transform: none; pointer-events: auto; -webkit-app-region: drag; }
   .edge-top button { -webkit-app-region: no-drag; }
   .title { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 10px; white-space: nowrap; overflow: hidden; }
-  .title b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-  .title span { color: #9aa5b0; font-size: 12px; }
+  .title b { font-weight: 600; min-width: 0; display: flex; }
+  .title > span { flex: none; color: #9aa5b0; font-size: 12px; }
+  /* The start of a name gives way first. Once it is gone the end does too, from
+     its own start, so the last letters, where an edited copy differs, stay. */
+  .cut { display: flex; min-width: 0; white-space: pre; }
+  .cut-head, .cut-tail { min-width: 0; overflow: hidden; }
+  .cut-head { flex: 0 10000 auto; text-overflow: ellipsis; }
+  .cut-tail { flex: 0 1 auto; display: flex; justify-content: flex-end; }
   .tool { border: 0; background: none; color: #c9d1d9; padding: 4px 7px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
   .tool:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
   .tool.on { color: #7fd3d8; }
-  body.media-mode #zoom, body.media-mode #lock { display: none; }
+  body.media-mode:not(.comparing) #zoom, body.media-mode #lock { display: none; }
+
+  /* In a narrow window the name keeps its room and the rest gives way. */
+  @media (max-width: 660px) { .title .title-size { display: none; } }
+  @media (max-width: 560px) {
+    .edge-top { gap: 4px; padding-right: 8px; }
+    .title .title-place, #pick span:not(.icon) { display: none; }
+  }
 
   .edge-bottom {
     position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 10px 12px; overflow-x: auto;
@@ -62,11 +75,36 @@
   .pick-dot { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #3fb3ba; color: #0b2224; }
   .strip-item .pick-dot { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; box-shadow: 0 0 0 1.5px #111; }
   .badge { position: absolute; top: 12px; right: 12px; pointer-events: none; transition: opacity 0.14s; }
+  body.edge .badge { opacity: 0; }
+
+  /* The file name over the photo, out of the way while the top bar shows it. */
+  .name-tag {
+    position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex; align-items: baseline; gap: 8px;
+    padding: 3px 9px; border-radius: 6px; background: rgba(15, 17, 19, 0.72); color: #f1f4f6; font-size: 12px; white-space: nowrap;
+    pointer-events: none; transition: opacity 0.14s, transform 0.14s;
+  }
+  .name-size { flex: none; color: #a9b3bd; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  body > .name-tag { max-width: calc(100% - 64px); }
+  body.edge > .name-tag { opacity: 0; }
+
+  .compare { position: absolute; inset: 0; }
+  .cell { position: absolute; overflow: hidden; background: #0f1113; box-shadow: 0 0 0 1px #2b3137; transition: opacity 0.22s; }
+  .cell .photo { left: 0; top: 0; max-width: none; }
+  .cell-failed { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; color: #9aa5b0; }
+  .compare.nameless .name-tag { opacity: 0; }
+  body.edge .cell.at-top .name-tag { transform: translateY(42px); }
+  /* The photo that was on screen goes to its cell, and only then do the others
+     and the names come in. */
+  .compare.moving .cell { opacity: 0; box-shadow: none; }
+  .compare.moving .cell.main { opacity: 1; z-index: 1; transition: none; }
+  .compare.moving .name-tag { opacity: 0; }
+  body.comparing #lock, body.comparing #pick, body.comparing .badge { display: none; }
   .badge .pick-dot { width: 26px; height: 26px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5); }
 
   .hud {
-    position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px;
-    background: rgba(20, 23, 27, 0.88); color: #f1f4f6; font-size: 12.5px; white-space: nowrap; pointer-events: none;
+    position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 6px 12px;
+    background: rgba(20, 23, 27, 0.88); color: #f1f4f6; font-size: 12.5px; white-space: pre-line; pointer-events: none;
+    width: max-content; max-width: calc(100% - 24px); border-radius: 16px; text-align: center;
     opacity: 0; transition: opacity 0.18s;
   }
   .hud.show { opacity: 1; }
@@ -74,12 +112,15 @@
 </style>
 </head>
 <body>
-  <div class="viewport" id="viewport"><img class="photo" id="photo" alt="" draggable="false"><div class="media" id="media" hidden></div></div>
+  <div class="viewport" id="viewport"><img class="photo" id="photo" alt="" draggable="false"><div class="media" id="media" hidden></div><div class="compare" id="compare" hidden></div></div>
+  <div class="name-tag" id="name" hidden></div>
   <div class="badge" id="badge"></div>
   <div class="edge-top" id="edge-top">
     <div class="title" id="title"></div>
     <button class="tool" id="zoom" type="button"></button>
     <button class="tool" id="lock" type="button"></button>
+    <button class="tool" id="names" type="button"></button>
+    <button class="tool" id="pair" type="button"></button>
     <button class="tool" id="pick" type="button"></button>
     <button class="tool" id="full" type="button"></button>
   </div>
@@ -91,6 +132,8 @@
   <script src="viewer-math.js"></script>
   <script src="wheel-input.js"></script>
   <script src="file-actions.js"></script>
+  <script src="photo-source.js"></script>
+  <script src="viewer-compare.js"></script>
   <script src="viewer.js"></script>
 </body>
 </html>

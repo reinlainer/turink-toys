@@ -22,5 +22,11 @@
     "executable": "claude-windows",
     "name": "Turink-Toys Claude Windows",
     "identifier": "toys.turink.app.claude-windows"
+  },
+  {
+    "source": "thumbnails.swift",
+    "executable": "thumbnails",
+    "name": "Turink-Toys Thumbnails",
+    "identifier": "toys.turink.app.thumbnails"
   }
 ]

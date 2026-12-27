@@ -9,6 +9,7 @@ const { Readable } = require('stream');
 const { pathToFileURL } = require('url');
 const { protocol, net } = require('electron');
 const { images: formats } = require('@turink/core');
+const { draw } = require('./thumbnailer');
 
 // Photos, videos and PDFs reach the windows through two schemes of our own
 // rather than file://, so a page can only ever load the files the Images screen
@@ -16,8 +17,8 @@ const { images: formats } = require('@turink/core');
 //
 // Electron's own nativeImage cannot read HEIC or TIFF, and its thumbnail call
 // returns the square that was asked for whatever the photo's shape. The macOS
-// tools are used instead: sips converts at full size, and qlmanage produces the
-// same thumbnails Finder shows, for every format Quick Look understands.
+// tools are used instead: sips converts at full size, and a native helper draws
+// the same thumbnails Finder shows, for every format Quick Look understands.
 
 const IMAGE = 'turink-image';
 const THUMB = 'turink-thumb';
@@ -89,6 +90,74 @@ function converted(file) {
   return job;
 }
 
+// ------------------------------------------------------------ window size
+
+// A camera photo is drawn once at about the size of the window and shown from
+// that; its own pixels are only read when the person zooms in far enough to see
+// them. Smaller files are as quick to read as they are, and the remaining
+// formats may be moving pictures.
+const STEPS = [1024, 2048, 2880, 3456];
+const LARGE = 1.5 * 1024 * 1024;
+const REDRAWN = new Set(['jpg', 'jpeg', 'png']);
+const drawing = new Map();
+
+function worthDrawing(file) {
+  const kind = formats.kindOf(file);
+  if (kind === 'video' || kind === 'pdf') return false;
+  return kind !== 'direct' || (REDRAWN.has(formats.extensionOf(file)) && fs.statSync(file).size > LARGE);
+}
+
+function sizeBeside(out) {
+  try {
+    const [width, height] = fs.readFileSync(`${out}.size`, 'utf8').split(' ').map(Number);
+    return width && height ? { width, height } : null;
+  } catch {
+    return null;
+  }
+}
+
+// { out, width, height, pixels }: a photo drawn with its longer side at least
+// wanted pixels, the photo's own size, and how many pixels that side has now. Null when the photo itself should be shown.
+async function drawnPhoto(file, wanted) {
+  if (!worthDrawing(file)) return null;
+  const outs = STEPS.filter((step) => step >= wanted).map((step) => ({ step, out: path.join(CACHE, `${cacheKey(file, `photo${step}`)}.jpg`) }));
+  if (outs.length === 0) return null;
+  const drawn = ({ step, out }, own) => ({ out, ...own, pixels: Math.min(step, Math.max(own.width, own.height)) });
+  for (const one of outs) {
+    const own = cached(one.out) && cached(`${one.out}.size`) && sizeBeside(one.out);
+    if (own) return drawn(one, own);
+  }
+  const { step, out } = outs[0];
+  if (!drawing.has(out)) {
+    fs.mkdirSync(CACHE, { recursive: true });
+    const job = new Promise((resolve) => draw(step, [{ file, out }], (_, own) => resolve(own), { photo: true }))
+      .then((own) => {
+        if (!own) return null;
+        fs.writeFileSync(`${out}.size`, `${own.width} ${own.height}`);
+        written(2);
+        return drawn(outs[0], own);
+      })
+      .finally(() => drawing.delete(out));
+    drawing.set(out, job);
+  }
+  return drawing.get(out);
+}
+
+// What a page needs to show a photo whose longer side takes up wanted pixels.
+async function photo(file, wanted) {
+  try {
+    if (typeof file !== 'string' || !path.isAbsolute(file) || !formats.isMedia(file)) return null;
+    const drawn = await drawnPhoto(file, wanted);
+    if (!drawn) return null;
+    const { width, height, pixels } = drawn;
+    // Nothing was left out, so a photo the page can draw is shown as it is.
+    if (pixels === Math.max(width, height) && formats.kindOf(file) === 'direct') return null;
+    return { url: `${IMAGE}://f/${encodeURIComponent(file)}?s=${wanted}`, width, height, pixels };
+  } catch {
+    return null;
+  }
+}
+
 // ------------------------------------------------------------ video and PDF
 
 const TYPES = {
@@ -136,6 +205,9 @@ async function serveImage(request) {
   try {
     const kind = formats.kindOf(file);
     if (kind === 'video' || kind === 'pdf') return serveFile(file, request);
+    const wanted = Number(new URL(request.url).searchParams.get('s'));
+    const drawn = wanted ? await drawnPhoto(file, wanted) : null;
+    if (drawn) return fromFile(drawn.out);
     return fromFile(kind === 'direct' ? file : await converted(file));
   } catch {
     return notFound();
@@ -167,8 +239,7 @@ function facts(file) {
 // ------------------------------------------------------------ thumbnails
 
 // Requests arriving together, as a grid scrolling into view makes them, share
-// one qlmanage run. It names each output after the source file, so a batch
-// never holds two files with the same name.
+// one run of the helper.
 const waiting = [];
 const inFlight = new Map();
 let batchTimer = null;
@@ -188,39 +259,24 @@ function thumbnail(file, size) {
 function flush() {
   batchTimer = null;
   const jobs = waiting.splice(0);
-  const batches = [];
-  for (const job of jobs) {
-    const name = path.basename(job.file);
-    let batch = batches.find(
-      (b) => b.size === job.size && b.jobs.length < BATCH_SIZE && !b.jobs.some((j) => path.basename(j.file) === name)
-    );
-    if (!batch) batches.push((batch = { size: job.size, jobs: [] }));
-    batch.jobs.push(job);
-  }
-  for (const batch of batches) runBatch(batch);
-}
-
-async function runBatch({ size, jobs }) {
-  let dir = null;
   try {
     fs.mkdirSync(CACHE, { recursive: true });
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'turink-thumbs-'));
-    await exec('/usr/bin/qlmanage', ['-t', '-s', String(size), '-o', dir, ...jobs.map((j) => j.file)]).catch(() => {});
-    for (const job of jobs) {
-      const produced = path.join(dir, `${path.basename(job.file)}.png`);
-      if (fs.existsSync(produced)) {
-        fs.renameSync(produced, job.out);
-        job.resolve(job.out);
-      } else {
-        job.reject(new Error('no thumbnail'));
-      }
-    }
-    written(jobs.length);
   } catch (err) {
     for (const job of jobs) job.reject(err);
-  } finally {
-    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    return;
   }
+  for (const size of new Set(jobs.map((job) => job.size))) {
+    const same = jobs.filter((job) => job.size === size);
+    while (same.length) drawBatch(size, same.splice(0, BATCH_SIZE));
+  }
+}
+
+function drawBatch(size, jobs) {
+  draw(size, jobs, (job, drawn) => {
+    if (!drawn) return job.reject(new Error('no thumbnail'));
+    job.resolve(job.out);
+    written();
+  });
 }
 
 async function serveThumb(request) {
@@ -275,4 +331,4 @@ function handleProtocols() {
   setTimeout(prune, 10000);
 }
 
-module.exports = { registerSchemes, handleProtocols, facts };
+module.exports = { registerSchemes, handleProtocols, facts, photo };

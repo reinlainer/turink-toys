@@ -18,7 +18,7 @@ cask "turink-toys" do
   desc "Utilities that people and AI agents drive through the same core"
   homepage "https://github.com/reinlainer/turink-toys"
 
-  depends_on macos: :big_sur
+  depends_on macos: :ventura
 
   app "Turink Toys.app"
   binary "#{appdir}/Turink Toys.app/Contents/Resources/app/packages/cli/bin/turink-toys"

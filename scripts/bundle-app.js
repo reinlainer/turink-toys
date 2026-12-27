@@ -181,7 +181,7 @@ function main() {
       CFBundleShortVersionString: version(),
       CFBundleVersion: version(),
       CFBundleInfoDictionaryVersion: '6.0',
-      LSMinimumSystemVersion: '11.0',
+      LSMinimumSystemVersion: '13.0',
       NSHighResolutionCapable: true,
       // Shown when macOS asks whether the app may control Claude, which is how
       // one Claude among several is given its sign-in link.
