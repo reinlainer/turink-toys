@@ -5,11 +5,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.turink.toys.core.ToolIntents
 import com.turink.toys.ui.ShellApp
 import com.turink.toys.ui.ShellEnv
+import com.turink.toys.update.UpdateNotice
+import com.turink.toys.update.Updates
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -27,6 +33,15 @@ class MainActivity : ComponentActivity() {
         actions = ShellActions(this, nav)
         // 화면을 다시 만든 경우(회전 등)는 이미 처리한 요청이므로 인텐트를 다시 처리하지 않는다.
         if (savedInstanceState == null) handle(intent)
+        lifecycleScope.launch {
+            // 앞에 올 때마다, 그리고 보일 도구나 순서를 바꾸는 즉시 바로가기를 맞춘다.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                snapshotFlow { Tools.visible(settings) }.collectLatest { tools ->
+                    // 빠른 시작은 도구의 기록을 읽으므로 화면을 그리는 흐름과 따로 만든다.
+                    withContext(Dispatchers.Default) { Shortcuts.refresh(applicationContext, tools) }
+                }
+            }
+        }
         val env = ShellEnv(nav, settings, actions)
         setContent { ShellApp(env, exit = ::finish) }
     }
@@ -40,10 +55,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Tools.all.forEach { it.onShellStart(this) }
-        lifecycleScope.launch {
-            // 빠른 시작은 도구의 기록을 읽으므로 화면을 그리는 흐름과 따로 만든다.
-            withContext(Dispatchers.Default) { Shortcuts.refresh(applicationContext, Tools.all) }
-        }
+        Updates.checkOnOpen(applicationContext)
+        Updates.resumeAfterPermission(applicationContext)
+        UpdateNotice.take(this)?.let { nav.message(getString(R.string.update_done, it)) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

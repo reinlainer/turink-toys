@@ -13,7 +13,7 @@
     <plurals name="home_subtitle_running">
         <item quantity="other">%1$d개 도구가 실행 중이에요</item>
     </plurals>
-    <string name="section_all_tools">모든 도구</string>
+    <string name="section_tools">도구 목록</string>
     <string name="section_quick_start">바로 시작</string>
     <string name="state_idle">대기</string>
     <string name="state_starting">시작 중</string>
@@ -32,8 +32,10 @@
     <string name="settings_group_home">홈</string>
     <string name="settings_running_first">실행 중인 도구를 위로</string>
     <string name="settings_running_first_desc">도구 목록에서 실행 중인 도구를 앞에 놓아요</string>
-    <string name="settings_order">도구 순서와 표시</string>
-    <string name="order_note">순서를 바꾸고 홈에서 보일 도구를 고를 수 있어요. 숨겨도 도구는 그대로 쓸 수 있어요.</string>
+    <string name="settings_home_tools">홈에 보일 도구</string>
+    <string name="home_tools_count">%2$d개 중 %1$d개</string>
+    <string name="home_tools_note">끄면 홈과 설정, 앱 아이콘의 바로가기에서 보이지 않아요. 쓰던 설정은 그대로 남아요.</string>
+    <string name="home_tools_last">하나는 필요해요</string>
     <string name="order_move_up">위로 이동</string>
     <string name="order_move_down">아래로 이동</string>
     <string name="settings_group_tools">도구</string>
@@ -43,6 +45,43 @@
     <string name="settings_notifications_desc">도구별 알림을 켜고 끌 수 있어요</string>
     <string name="settings_group_about">정보</string>
     <string name="settings_about">Turink Toys 정보</string>
+
+    <!-- 업데이트 -->
+    <string name="update_banner">새 버전이 나왔어요</string>
+    <string name="update_banner_hint">%1$s · 눌러서 달라진 점 보기</string>
+    <string name="update_banner_close">안내 닫기</string>
+    <string name="update_check">최신 버전 확인</string>
+    <string name="update_current">현재 버전 %1$s</string>
+    <string name="update_checking">확인 중</string>
+    <string name="update_latest">최신 버전이에요</string>
+    <string name="update_new">새 버전 %1$s</string>
+    <string name="update_check_failed">확인하지 못했어요</string>
+    <string name="update_debug_app">개발용 앱에서는 업데이트할 수 없어요</string>
+    <string name="update_title">새 버전 %1$s</string>
+    <string name="update_notes">달라진 점</string>
+    <string name="update_cellular">모바일 데이터 사용</string>
+    <string name="update_start">업데이트</string>
+    <string name="update_downloading">받는 중</string>
+    <string name="update_install_now">지금 설치</string>
+    <string name="update_installing">설치 중</string>
+    <string name="update_continue">설치 계속하기</string>
+    <string name="update_retry">다시 시도</string>
+    <string name="update_cancel">취소</string>
+    <string name="update_later">나중에</string>
+    <string name="update_from_page">웹에서 직접 받기</string>
+    <string name="update_running">%1$s 실행 중이에요. 설치하면 앱이 꺼지면서 함께 멈춰요.</string>
+    <string name="update_permission">설치하려면 다음 화면에서 이 앱을 허용해 주세요. 한 번만 하면 돼요.</string>
+    <string name="update_open_permission">허용하러 가기</string>
+    <string name="update_blocker_hint">막혀 있으면 휴대폰 설정에서 「보안 위험 자동 차단」을 잠시 꺼 주세요.</string>
+    <string name="update_failed_network">파일을 받지 못했어요. 인터넷 연결을 확인해 주세요.</string>
+    <string name="update_failed_storage">저장 공간이 부족해요. 공간을 비운 뒤 다시 시도해 주세요.</string>
+    <string name="update_failed_damaged">받은 파일이 올바르지 않아 설치하지 않았어요.</string>
+    <string name="update_failed_blocked">휴대폰이 설치를 막았어요.</string>
+    <string name="update_failed_signature">현재 앱과 서명이 달라 업데이트할 수 없어요.</string>
+    <string name="update_failed_other">설치하지 못했어요.</string>
+    <string name="update_channel">앱 업데이트</string>
+    <string name="update_done">업데이트했어요 · %1$s</string>
+    <string name="update_done_open">눌러서 앱 열기</string>
 
     <!-- 정보 -->
     <string name="about_title">정보</string>

@@ -669,8 +669,16 @@ runs on its own:
 
 The home screen lists the tools with their state and a primary action, and a
 strip at the top shows whatever is running. Each tool also gets its own
-notification and app shortcuts, both calling the same actions. The interface
-is in Korean and English and follows the system's per-app language setting.
+notification and app shortcuts, both calling the same actions. Settings choose
+which tools are shown, at least one, and in what order. The interface is in
+Korean and English and follows the system's per-app language setting.
+
+The app checks for a new version whenever it is opened, and on request in
+Settings. If there is one it says so on the home screen, downloads the APK from
+the GitHub release when asked to, checks its size, SHA-256, version and
+signature, and hands it to Android to install. Android asks once to allow the
+app to install packages. Development builds are signed differently and cannot be
+updated this way.
 
 Download: [turink-toys-android.apk](https://github.com/reinlainer/turink-toys/releases/download/android-latest/turink-toys-android.apk)
 (always the newest version). The [android-latest](https://github.com/reinlainer/turink-toys/releases/tag/android-latest)
@@ -712,6 +720,16 @@ and in the `android-latest` release as `turink-toys-android.apk`, which the
 website links to and each version replaces. Create both with `--latest=false`:
 the macOS app reads GitHub's latest release to check for updates, so that has to
 stay a macOS release.
+
+The app reads `turink-toys-android.json` in `android-latest` to find new
+versions. Make it from the release build, with what changed in both languages:
+
+```bash
+node scripts/android-update-info.js --ko "달라진 점" --en "What changed"
+```
+
+It points at the APK of the `android-v*` release, so publish that release first,
+then replace both files in `android-latest`.
 
 ## Windows client
 

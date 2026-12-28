@@ -158,14 +158,15 @@ fun LeadIcon(icon: ImageVector) {
 
 /** 잉크색 스위치. */
 @Composable
-fun ShellSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+fun ShellSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val c = LocalShellColors.current
     Switch(
-        checked, onChange,
+        checked, onChange, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = c.page, checkedTrackColor = c.ink, checkedBorderColor = c.ink,
             uncheckedThumbColor = c.ink3, uncheckedTrackColor = Color.Transparent,
             uncheckedBorderColor = c.ink3,
+            disabledCheckedThumbColor = c.page, disabledCheckedTrackColor = c.ink3, disabledCheckedBorderColor = c.ink3,
         ),
     )
 }

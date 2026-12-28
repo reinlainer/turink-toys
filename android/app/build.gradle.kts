@@ -41,8 +41,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // 안드로이드 앱은 맥 앱과 따로 버전을 매기고 android-v* 태그로 표시한다.
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -88,4 +88,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     testImplementation(libs.junit)
+    // 단위 시험의 android.jar에는 org.json이 빈 껍데기로만 있다.
+    testImplementation(libs.json)
 }

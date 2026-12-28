@@ -75,7 +75,7 @@ private data class RunningItem(val tool: Tool, val status: ToolStatus)
 
 /** 도구 상태를 화면이 보일 때만 받는다. 첫 값이 오기 전에는 null. */
 @Composable
-private fun rememberToolStatus(tool: Tool): ToolStatus? {
+internal fun rememberToolStatus(tool: Tool): ToolStatus? {
     val context = LocalContext.current
     val flow = remember(tool) { tool.status(context) }
     return flow.collectAsStateWithLifecycle<ToolStatus?>(null).value
@@ -93,7 +93,7 @@ fun HomeScreen() {
     val running = tools.mapNotNull { tool -> statuses[tool.id]?.takeIf { it.active }?.let { RunningItem(tool, it) } }
 
     val ids = HomeLayout.arrange(
-        toolIds = tools.map { it.id },
+        toolIds = Tools.ids,
         saved = settings.order,
         hidden = settings.hidden,
         runningFirst = settings.runningFirst,
@@ -111,6 +111,7 @@ fun HomeScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         HomeBar(onSettings = { env.nav.push(Route.Settings) })
+        UpdateBanner()
         HomeHeading(running)
         Column(Modifier.padding(horizontal = 16.dp)) {
             FoldColumn(running, { it.tool.id }) { item, first ->
@@ -118,7 +119,7 @@ fun HomeScreen() {
             }
         }
         AnimatedVisibility(running.isNotEmpty(), enter = Motion.foldEnter, exit = Motion.foldExit) {
-            SectionTitle(stringResource(R.string.section_all_tools))
+            SectionTitle(stringResource(R.string.section_tools))
         }
         ToolGrid(gridTools, statuses, dark)
         if (quickStarts.isNotEmpty()) {
@@ -252,7 +253,8 @@ private fun ToolGrid(tools: List<Tool>, statuses: Map<String, ToolStatus?>, dark
                 row.forEach { tool ->
                     ToolCard(tool, statuses[tool.id], dark, Modifier.weight(1f).fillMaxHeight())
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                // 도구가 하나뿐이면 카드가 가로를 다 쓰고, 여럿일 때 남는 칸은 비워 카드 폭을 맞춘다.
+                if (row.size == 1 && tools.size > 1) Spacer(Modifier.weight(1f))
             }
         }
     }

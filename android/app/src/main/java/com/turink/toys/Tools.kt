@@ -8,5 +8,11 @@ import com.turink.toys.neuroreson.NeuroResonTool
 object Tools {
     val all: List<Tool> = listOf(DirectBridgeTool, NeuroResonTool)
 
+    val ids: List<String> = all.map { it.id }
+
+    /** 사용자가 고른 도구를 정한 순서로. 홈, 바로가기, 설정의 도구 목록이 함께 쓴다. */
+    fun visible(settings: ShellSettings): List<Tool> =
+        HomeLayout.visible(ids, settings.order, settings.hidden).mapNotNull(::byId)
+
     fun byId(id: String?): Tool? = all.firstOrNull { it.id == id }
 }

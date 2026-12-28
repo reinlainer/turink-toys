@@ -46,6 +46,37 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun 모두_숨긴_값이면_순서상_첫_도구가_보인다() {
+        assertEquals(listOf("c"), HomeLayout.visible(all, listOf("c", "a"), all.toSet()))
+        assertEquals(listOf("a"), HomeLayout.arrange(all, emptyList(), all.toSet(), runningFirst = true, running = setOf("d")))
+    }
+
+    @Test
+    fun 도구를_숨기고_다시_보인다() {
+        val hidden = HomeLayout.hiddenAfter(all, emptyList(), emptySet(), "b", show = false)
+        assertEquals(setOf("b"), hidden)
+        assertEquals(emptySet<String>(), HomeLayout.hiddenAfter(all, emptyList(), hidden, "b", show = true))
+    }
+
+    @Test
+    fun 마지막_하나는_숨기지_않는다() {
+        val hidden = setOf("a", "b", "d")
+        assertEquals(hidden, HomeLayout.hiddenAfter(all, emptyList(), hidden, "c", show = false))
+    }
+
+    @Test
+    fun 모두_숨긴_값에서_하나를_켜도_보이던_첫_도구는_남는다() {
+        val hidden = HomeLayout.hiddenAfter(all, emptyList(), all.toSet(), "b", show = true)
+        assertEquals(listOf("a", "b"), HomeLayout.visible(all, emptyList(), hidden))
+    }
+
+    @Test
+    fun 새로_생긴_도구는_보인다() {
+        val hidden = HomeLayout.hiddenAfter(listOf("a", "b"), emptyList(), emptySet(), "b", show = false)
+        assertEquals(listOf("a", "c"), HomeLayout.visible(listOf("a", "b", "c"), emptyList(), hidden))
+    }
+
+    @Test
     fun 옮기기는_끝에서_멈춘다() {
         assertEquals(listOf("a", "c", "b", "d"), HomeLayout.move(all, "b", 1))
         assertEquals(all, HomeLayout.move(all, "a", -1))

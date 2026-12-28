@@ -1,5 +1,6 @@
 package com.turink.toys.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import com.turink.toys.R
 import com.turink.toys.Route
 import com.turink.toys.Tools
 import com.turink.toys.core.LocalShellColors
+import com.turink.toys.core.Motion
 import com.turink.toys.core.ShellIcons
 import com.turink.toys.core.ThemeMode
 
@@ -38,6 +40,7 @@ fun SettingsScreen() {
     val env = LocalShell.current
     val settings = env.settings
     val actions = env.actions
+    val visible = Tools.visible(settings)
     Column(Modifier.fillMaxSize()) {
         PageBar(title = { BarTitle(stringResource(R.string.settings)) }, onBack = { env.nav.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -75,10 +78,15 @@ fun SettingsScreen() {
                     trailing = { ShellSwitch(settings.runningFirst, settings::updateRunningFirst) },
                 )
                 RowDivider()
-                SettingRow(stringResource(R.string.settings_order), chevron = true, onClick = { env.nav.push(Route.HomeOrder) })
+                SettingRow(
+                    stringResource(R.string.settings_home_tools),
+                    value = stringResource(R.string.home_tools_count, visible.size, Tools.all.size),
+                    chevron = true,
+                    onClick = { env.nav.push(Route.HomeOrder) },
+                )
             }
 
-            val withSettings = Tools.all.filter { it.hasSettings }
+            val withSettings = visible.filter { it.hasSettings }
             if (withSettings.isNotEmpty()) {
                 GroupTitle(stringResource(R.string.settings_group_tools))
                 SettingsGroup {
@@ -107,6 +115,8 @@ fun SettingsScreen() {
 
             GroupTitle(stringResource(R.string.settings_group_about))
             SettingsGroup {
+                UpdateRow()
+                RowDivider()
                 SettingRow(
                     stringResource(R.string.settings_about),
                     value = actions.versionName,
@@ -119,25 +129,27 @@ fun SettingsScreen() {
     }
 }
 
-/** 설정 > 홈 > 도구 순서와 표시. */
+/** 설정 > 홈 > 홈에 보일 도구. 보일 도구와 순서를 고른다. */
 @Composable
 fun HomeOrderScreen() {
     val env = LocalShell.current
     val settings = env.settings
     val c = LocalShellColors.current
-    val ordered = HomeLayout.ordered(Tools.all.map { it.id }, settings.order)
+    val ordered = HomeLayout.ordered(Tools.ids, settings.order)
+    val visible = HomeLayout.visible(Tools.ids, settings.order, settings.hidden)
     Column(Modifier.fillMaxSize()) {
-        PageBar(title = { BarTitle(stringResource(R.string.settings_order)) }, onBack = { env.nav.back() })
+        PageBar(title = { BarTitle(stringResource(R.string.settings_home_tools)) }, onBack = { env.nav.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
-                stringResource(R.string.order_note), color = c.ink2, fontSize = 13.sp,
+                stringResource(R.string.home_tools_note), color = c.ink2, fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
             SettingsGroup(Modifier.padding(top = 8.dp)) {
                 ordered.forEachIndexed { index, id ->
                     val tool = Tools.byId(id) ?: return@forEachIndexed
                     if (index > 0) RowDivider()
-                    val shown = id !in settings.hidden
+                    val shown = id in visible
+                    val last = shown && visible.size == 1
                     Row(
                         Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -146,6 +158,9 @@ fun HomeOrderScreen() {
                         ToolChip(tool, 34.dp)
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                             Text(stringResource(tool.name), color = c.ink, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                            AnimatedVisibility(last, enter = Motion.foldEnter, exit = Motion.foldExit) {
+                                Text(stringResource(R.string.home_tools_last), color = c.ink3, fontSize = 12.sp)
+                            }
                         }
                         IconButton({ settings.updateOrder(HomeLayout.move(ordered, id, -1)) }, enabled = index > 0) {
                             Icon(ShellIcons.Up, stringResource(R.string.order_move_up), tint = if (index > 0) c.ink2 else c.ink3.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
@@ -153,7 +168,11 @@ fun HomeOrderScreen() {
                         IconButton({ settings.updateOrder(HomeLayout.move(ordered, id, 1)) }, enabled = index < ordered.lastIndex) {
                             Icon(ShellIcons.ChevronDown, stringResource(R.string.order_move_down), tint = if (index < ordered.lastIndex) c.ink2 else c.ink3.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
                         }
-                        ShellSwitch(shown) { settings.updateHidden(id, !it) }
+                        ShellSwitch(
+                            shown,
+                            { show -> settings.updateHidden(HomeLayout.hiddenAfter(Tools.ids, settings.order, settings.hidden, id, show)) },
+                            enabled = !last,
+                        )
                     }
                 }
             }

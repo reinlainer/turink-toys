@@ -44,6 +44,15 @@ class ShellActions(private val activity: ComponentActivity, private val nav: She
         )
     }
 
+    fun openInstallPermission() {
+        start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", activity.packageName, null)))
+    }
+
+    /** 안드로이드의 설치 확인 창. */
+    fun openInstallPrompt(prompt: Intent) {
+        start(prompt)
+    }
+
     fun openLink(url: String) {
         if (!start(Intent(Intent.ACTION_VIEW, url.toUri()))) nav.message(activity.getString(R.string.link_open_failed))
     }

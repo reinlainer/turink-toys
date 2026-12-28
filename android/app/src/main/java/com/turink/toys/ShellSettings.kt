@@ -2,6 +2,7 @@ package com.turink.toys
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -23,6 +24,10 @@ class ShellSettings(private val prefs: SharedPreferences) {
     var hidden by mutableStateOf(prefs.getStringSet(HIDDEN, emptySet()).orEmpty().toSet())
         private set
 
+    /** 홈에서 안내를 닫은 새 버전(versionCode). */
+    var dismissedUpdate by mutableLongStateOf(prefs.getLong(DISMISSED_UPDATE, 0))
+        private set
+
     fun updateTheme(mode: ThemeMode) {
         themeMode = mode
         prefs.edit { putString(THEME, mode.key) }
@@ -38,9 +43,14 @@ class ShellSettings(private val prefs: SharedPreferences) {
         prefs.edit { putString(ORDER, ids.joinToString(SEP)) }
     }
 
-    fun updateHidden(id: String, hide: Boolean) {
-        hidden = if (hide) hidden + id else hidden - id
+    fun updateHidden(ids: Set<String>) {
+        hidden = ids
         prefs.edit { putStringSet(HIDDEN, hidden) }
+    }
+
+    fun updateDismissedUpdate(versionCode: Long) {
+        dismissedUpdate = versionCode
+        prefs.edit { putLong(DISMISSED_UPDATE, versionCode) }
     }
 
     companion object {
@@ -50,5 +60,6 @@ class ShellSettings(private val prefs: SharedPreferences) {
         private const val RUNNING_FIRST = "running_first"
         private const val ORDER = "order"
         private const val HIDDEN = "hidden"
+        private const val DISMISSED_UPDATE = "dismissed_update"
     }
 }

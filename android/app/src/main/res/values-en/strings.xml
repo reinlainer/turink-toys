@@ -10,7 +10,7 @@
         <item quantity="one">%1$d tool is running</item>
         <item quantity="other">%1$d tools are running</item>
     </plurals>
-    <string name="section_all_tools">All tools</string>
+    <string name="section_tools">Tool list</string>
     <string name="section_quick_start">Quick start</string>
     <string name="state_idle">Idle</string>
     <string name="state_starting">Starting</string>
@@ -29,8 +29,10 @@
     <string name="settings_group_home">Home</string>
     <string name="settings_running_first">Running tools first</string>
     <string name="settings_running_first_desc">Put running tools at the front of the tool list</string>
-    <string name="settings_order">Tool order and visibility</string>
-    <string name="order_note">Change the order and choose which tools show on Home. Hidden tools still work.</string>
+    <string name="settings_home_tools">Tools on Home</string>
+    <string name="home_tools_count">%1$d of %2$d</string>
+    <string name="home_tools_note">Tools you turn off disappear from Home, Settings, and the app icon shortcuts. Their settings are kept.</string>
+    <string name="home_tools_last">Keep one on</string>
     <string name="order_move_up">Move up</string>
     <string name="order_move_down">Move down</string>
     <string name="settings_group_tools">Tools</string>
@@ -40,6 +42,43 @@
     <string name="settings_notifications_desc">Turn notifications on or off for each tool</string>
     <string name="settings_group_about">About</string>
     <string name="settings_about">About Turink Toys</string>
+
+    <!-- 업데이트 -->
+    <string name="update_banner">A new version is available</string>
+    <string name="update_banner_hint">%1$s · Tap to see what\'s new</string>
+    <string name="update_banner_close">Dismiss</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_current">Current version %1$s</string>
+    <string name="update_checking">Checking</string>
+    <string name="update_latest">Up to date</string>
+    <string name="update_new">Version %1$s</string>
+    <string name="update_check_failed">Couldn\'t check</string>
+    <string name="update_debug_app">The development build can\'t be updated</string>
+    <string name="update_title">Version %1$s</string>
+    <string name="update_notes">What\'s new</string>
+    <string name="update_cellular">Uses mobile data</string>
+    <string name="update_start">Update</string>
+    <string name="update_downloading">Downloading</string>
+    <string name="update_install_now">Install now</string>
+    <string name="update_installing">Installing</string>
+    <string name="update_continue">Continue installing</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_later">Later</string>
+    <string name="update_from_page">Download from the web</string>
+    <string name="update_running">Now running: %1$s. Installing closes the app and stops it.</string>
+    <string name="update_permission">To install, allow this app on the next screen. You only need to do this once.</string>
+    <string name="update_open_permission">Open settings</string>
+    <string name="update_blocker_hint">If it is blocked, turn off Auto Blocker in your phone\'s settings for a moment.</string>
+    <string name="update_failed_network">Couldn\'t download the file. Check your internet connection.</string>
+    <string name="update_failed_storage">Not enough storage. Free up some space and try again.</string>
+    <string name="update_failed_damaged">The downloaded file isn\'t valid, so it wasn\'t installed.</string>
+    <string name="update_failed_blocked">Your phone blocked the installation.</string>
+    <string name="update_failed_signature">This app is signed differently, so it can\'t be updated.</string>
+    <string name="update_failed_other">Couldn\'t install the update.</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_done">Updated · %1$s</string>
+    <string name="update_done_open">Tap to open the app</string>
 
     <!-- About -->
     <string name="about_title">About</string>

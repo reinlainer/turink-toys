@@ -69,6 +69,7 @@ fun ShellApp(env: ShellEnv, exit: () -> Unit) {
                     BackHandler(enabled = nav.stack.depth > 1) { nav.back() }
                     Routes(env, exit)
                     Messages(nav.messages)
+                    UpdateSheet()
                 }
             }
         }

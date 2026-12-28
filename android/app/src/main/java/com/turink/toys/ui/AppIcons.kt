@@ -9,4 +9,6 @@ object AppIcons {
     val Globe = strokeIcon("globe", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3 12h18 M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z", 1.8f)
     val Bell = strokeIcon("bell", "M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z M10 21h4")
     val External = strokeIcon("external", "M14 4h6v6 M20 4l-9 9 M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4", 1.9f)
+    val Download = strokeIcon("download", "M12 4v11 M7.5 11l4.5 4.5 4.5-4.5 M5 20h14", 1.9f)
+    val Close = strokeIcon("close", "M6 6l12 12 M18 6L6 18")
 }
