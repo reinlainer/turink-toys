@@ -20,25 +20,8 @@
   const STEPS = [128, 256, 512, 1024];
   const step = (size) => STEPS.find((s) => s >= size * (window.devicePixelRatio || 1)) || 1024;
 
-  // Conveniences kept per window rather than as settings shared with the
-  // command line: thumbnail size, sort order and where items were sent.
-  const local = {
-    get(key, fallback) {
-      try {
-        const value = JSON.parse(localStorage.getItem(`images.${key}`));
-        return value === null ? fallback : value;
-      } catch {
-        return fallback;
-      }
-    },
-    set(key, value) {
-      try {
-        localStorage.setItem(`images.${key}`, JSON.stringify(value));
-      } catch {
-        // Losing a convenience is harmless.
-      }
-    },
-  };
+  // Thumbnail size, sort order and where items were sent.
+  const local = window.TurinkPrefs('images');
 
   // Messages from the main process arrive once per window, so they are routed
   // to whichever instance of the screen is mounted.
@@ -99,7 +82,6 @@
       const gridColumn = el('div', 'images-grid-column');
       const toolbar = el('div', 'images-toolbar');
       const placeButton = el('button', 'images-place');
-      placeButton.type = 'button';
       placeButton.title = t().openFolder;
       placeButton.setAttribute('aria-label', t().openFolder);
       placeButton.append(icon('folder', null, 16), icon('chevron-down', null, 13));
@@ -259,7 +241,6 @@
         placeButton.hidden = state.scope === 'picks';
         if (state.scope === 'picks') {
           const back = el('button', 'images-back');
-          back.type = 'button';
           back.title = t().backToFolder;
           back.append(icon('chevron', 'images-back-icon', 14), el('span', null, state.folder ? baseName(state.folder) : ''));
           back.addEventListener('click', () => setScope('folder'));
@@ -280,7 +261,6 @@
           const index = parts.indexOf(part);
           const last = index === parts.length - 1;
           const b = el('button', 'images-crumb' + (last ? ' last' : ''), part.name);
-          b.type = 'button';
           b.title = part.path;
           if (!last) b.addEventListener('click', () => openFolder(part.path, folderKey(parts[index + 1].path)));
           crumbs.appendChild(b);
@@ -299,7 +279,6 @@
 
       function stripButton(iconName, label, tipText, onClick) {
         const b = el('button', 'images-strip-button');
-        b.type = 'button';
         tip(b, tipText);
         b.append(icon(iconName, null, 14));
         if (label) b.appendChild(el('span', 'images-strip-label', label));
@@ -316,13 +295,11 @@
         const picked = state.picks.map((p) => p.path);
         const none = picked.length === 0;
         const clear = el('button', 'images-strip-clear');
-        clear.type = 'button';
         clear.disabled = none;
         tip(clear, t().clearSelection);
         clear.appendChild(icon('close', null, 14));
         clear.addEventListener('click', clearPicks);
         const only = el('button', 'images-strip-only' + (state.scope === 'picks' ? ' on' : ''));
-        only.type = 'button';
         tip(only, t().showPicked);
         only.setAttribute('aria-pressed', String(state.scope === 'picks'));
         only.append(icon('filter', null, 13), el('span', 'images-strip-label', t().showPicked));
@@ -389,7 +366,6 @@
         statusBar.appendChild(el('span', 'images-status-count', parts.join(' · ')));
 
         const sortButton = el('button', 'images-status-button');
-        sortButton.type = 'button';
         tip(sortButton, t().sortBy);
         sortButton.append(icon('sort', null, 14), el('span', 'images-status-label', sortLabel(state.sort)));
         sortButton.addEventListener('click', (event) => {
@@ -415,7 +391,6 @@
         size.append(icon('image', 'small', 12), range, icon('image', null, 16));
 
         const viewButton = el('button', 'images-status-button');
-        viewButton.type = 'button';
         tip(viewButton, t().viewSettings);
         viewButton.appendChild(icon('gear', null, 16));
         viewButton.addEventListener('click', (event) => {
@@ -571,7 +546,6 @@
         });
         // Shown only on an item whose pick was undone while viewing the picks.
         const again = el('button', 'images-pick-again', t().pickAgain);
-        again.type = 'button';
         again.addEventListener('mousedown', (event) => {
           event.stopPropagation();
           if (event.button !== 0) return;
@@ -651,7 +625,6 @@
         name.title = folder;
         const count = el('span', 'images-group-count');
         const reveal = el('button', 'images-group-reveal');
-        reveal.type = 'button';
         reveal.append(icon('finder', null, 13), el('span', null, s().files.reveal));
         reveal.addEventListener('click', () => {
           const here = state.picks.filter((p) => p.folder === folder).map((p) => p.path);
@@ -1089,7 +1062,6 @@
       }
       const menuItem = (labelText, onClick, options = {}) => {
         const b = el('button', 'images-menu-item' + (options.on ? ' on' : '') + (options.danger ? ' danger' : ''));
-        b.type = 'button';
         if (options.icon) b.appendChild(icon(options.icon, null, 15));
         b.appendChild(el('span', null, labelText));
         if (options.key) b.appendChild(el('span', 'images-menu-key', options.key));

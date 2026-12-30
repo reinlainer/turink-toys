@@ -113,7 +113,6 @@
     if (previous) previous.remove();
     if (action) {
       const button = el('button', 'toast-action', action.label);
-      button.type = 'button';
       button.addEventListener('click', () => {
         ui.toast.hidden = true;
         action.run();
@@ -231,7 +230,6 @@
   // agent. Kept as a quiet secondary control rather than a headline.
   function commandButton(getCommand) {
     const button = el('button', 'icon-button command');
-    button.type = 'button';
     button.title = strings.copyCommand;
     button.setAttribute('aria-label', strings.copyCommand);
     button.appendChild(icon('terminal'));
@@ -270,7 +268,6 @@
       const line = el('div', 'result-path');
       line.appendChild(el('span', 'path', target));
       const reveal = el('button', 'button small', strings.revealInFinder);
-      reveal.type = 'button';
       reveal.addEventListener('click', () => window.turink.reveal(target));
       line.appendChild(reveal);
       card.appendChild(line);
@@ -284,6 +281,33 @@
     head.appendChild(el('h1', null, title));
     if (subtitle) head.appendChild(el('p', 'subtitle', subtitle));
     return head;
+  }
+
+  // The card listing runs that can still be undone. `name` and `note` say what a
+  // row stands for, `restored` runs once one has been put back.
+  function drawRecent(card, { title, empty, entries, name, note, label, task, restored }) {
+    card.textContent = '';
+    card.appendChild(el('h2', null, title));
+    if (entries.length === 0) {
+      card.appendChild(el('p', 'empty', empty));
+      return;
+    }
+    const list = el('div', 'rows');
+    for (const entry of entries) {
+      const row = el('div', 'row');
+      const text = el('div', 'row-text');
+      text.append(el('span', 'row-title', name(entry)), el('span', 'row-note', `${relativeTime(entry.startedAt)} · ${note(entry)}`));
+      const undo = el('button', 'button small', label);
+      undo.addEventListener('click', async () => {
+        undo.disabled = true;
+        const outcome = await run(task, { run: entry.run });
+        undo.disabled = false;
+        if (outcome.ok) restored();
+      });
+      row.append(icon('undo', 'row-icon'), text, undo);
+      list.appendChild(row);
+    }
+    card.appendChild(list);
   }
 
   function relativeTime(iso) {
@@ -309,6 +333,7 @@
     command,
     commandButton,
     resultCard,
+    drawRecent,
     header,
     isBusy: () => busy,
     locales: () => ({ available: availableLocales, active: activeLocale, meta: LOCALES }),
@@ -380,7 +405,6 @@
     ui.nav.textContent = '';
     for (const screen of screens) {
       const button = el('button', 'nav-item');
-      button.type = 'button';
       button.setAttribute('aria-current', String(current && current.id === screen.id));
       button.appendChild(icon(screen.icon, 'nav-icon'));
       const label = strings.nav[screen.id] || screen.id;

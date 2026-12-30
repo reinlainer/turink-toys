@@ -2,7 +2,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const yauzl = require('yauzl');
 const { fail } = require('../../kernel/errors');
 const { detect, decode, isAsciiOnly } = require('./encoding');
 const { isEscaping } = require('./names');
@@ -19,6 +18,8 @@ function openArchive(file) {
   // autoClose would release the file handle as soon as the last entry is read,
   // which leaves the archive unusable for the extraction that follows. Closing
   // is left to the caller instead.
+  // Loaded on use, like the writer in compress.js.
+  const yauzl = require('yauzl');
   return new Promise((resolve, reject) => {
     yauzl.open(resolved, { decodeStrings: false, lazyEntries: true, autoClose: false }, (err, zip) => {
       if (err) {

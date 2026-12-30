@@ -7,7 +7,7 @@
 # The binary stanza links the launcher inside the bundle rather than shipping a
 # second copy of the runtime: one install serves both the window and the command.
 # The postflight step clears the quarantine attribute, which is what lets an
-# unsigned build launch without the user visiting System Settings.
+# build that is not notarised launch without the user visiting System Settings.
 
 cask "turink-toys" do
   version "__VERSION__"
@@ -29,11 +29,12 @@ cask "turink-toys" do
         must_succeed: false
   end
 
-  # The wheel reverser's launch agent and the proxy tunnel daemon are withdrawn
+  # The mouse helper's launch agent, under its present name and the one it had
+  # up to 0.3.0, and the proxy tunnel daemon are withdrawn
   # only on zap. An uninstall directive would also run on every upgrade and
   # silently turn them off. Stopping the tunnel daemon restores the routes and
   # DNS before it exits.
-  zap launchctl: ["toys.turink.app.scroll-reverser", "com.turink.toys.tunnel"],
+  zap launchctl: ["toys.turink.app.mouse", "toys.turink.app.scroll-reverser", "com.turink.toys.tunnel"],
       delete:    [
         "/Library/LaunchDaemons/com.turink.toys.tunnel.plist",
         "/Library/Application Support/turink-toys",

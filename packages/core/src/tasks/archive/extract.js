@@ -7,7 +7,7 @@ const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const { fail } = require('../../kernel/errors');
 const { inspect, resolveNames } = require('./read');
-const { row, formatBytes } = require('../../kernel/present');
+const { row } = require('../../kernel/present');
 
 
 // The reverse of the compression problem. An archive from Windows carries names

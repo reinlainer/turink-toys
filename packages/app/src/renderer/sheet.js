@@ -103,9 +103,7 @@
       if (multiple) {
         const bar = el('div', 'options-bar');
         const all = el('button', 'button small', s.selectAll);
-        all.type = 'button';
         const none = el('button', 'button small', s.selectNone);
-        none.type = 'button';
         bar.append(all, none);
         container.appendChild(bar);
         all.addEventListener('click', () => {

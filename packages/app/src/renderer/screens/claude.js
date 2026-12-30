@@ -62,7 +62,6 @@
 
       function button(className, label, onClick) {
         const node = el('button', className);
-        node.type = 'button';
         node.appendChild(el('span', null, label));
         node.addEventListener('click', onClick);
         return node;

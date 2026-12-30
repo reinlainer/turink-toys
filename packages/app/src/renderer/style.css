@@ -311,7 +311,6 @@ select,
 }
 .segment:hover { color: var(--ink); }
 .segment[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
-.segmented.small .segment { padding: 4px 11px; font-size: 12.5px; }
 
 .badge {
   display: inline-flex;
@@ -592,6 +591,68 @@ label.row.disabled:hover { background: none; }
 .setting-text .setting-points { margin: 0; padding-left: 1.2em; color: var(--ink-2); line-height: 1.6; }
 .setting-text .warning, .mail-form .warning { color: var(--warn); font-size: 12.5px; }
 .setting-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setting-controls .setting-text.full { flex-basis: 100%; }
+/* Two rows shared by the three columns: what each is, then its value. The hours
+   of the slider are its label row, so nothing hangs below the values and the
+   rail runs level with the text on either side. They are smaller and lighter
+   than the labels beside them, so the row does not read as one run of text. */
+.time-picker { flex: 1; display: grid; grid-template-columns: 7em minmax(160px, 1fr) auto; grid-template-rows: auto 32px; align-items: center; gap: 4px clamp(20px, 4%, 32px); margin-top: 4px; }
+.time-label { grid-row: 1; display: flex; justify-content: space-between; gap: 10px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.time-label.end { grid-column: 3; }
+.time-day { color: var(--accent-text); font-weight: 600; }
+.time-length { grid-area: 2 / 1; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The thumb never passes the ends of the rail, so whatever sits at a time starts
+   half a thumb in. The first and last names line up with the ends instead. */
+.time-scale, .time-slider { --thumb: 18px; position: relative; }
+.time-scale { grid-area: 1 / 2; height: 1.45em; color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time-scale span, .time-slider i { position: absolute; left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))); transform: translateX(-50%); }
+.time-scale span:first-child { left: 0; transform: none; }
+.time-scale span:last-child { left: auto; right: 0; transform: none; }
+.time-slider { grid-area: 2 / 2; height: var(--thumb); }
+.time-slider::before, .time-slider i { content: ''; top: calc(50% - 2px); height: 4px; }
+.time-slider::before {
+  --edge: calc(var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb)));
+  position: absolute;
+  inset-inline: 0;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--edge), color-mix(in srgb, var(--ink-3) 28%, transparent) var(--edge));
+}
+/* A gap in the rail at each named hour. */
+.time-slider i { width: 2px; background: var(--surface); }
+.time-slider input[type="range"] { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer; }
+.time-slider input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.16), 0 1px 3px rgb(0 0 0 / 0.22);
+}
+.time-slider input[type="range"]:focus-visible { outline: none; }
+.time-slider input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.time-end { grid-area: 2 / 3; display: flex; align-items: center; justify-content: center; gap: 1px; height: 32px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); font-size: 16px; font-weight: 600; }
+.time-end:focus-within { border-color: var(--accent); }
+.time-end input { width: 1.7em; padding: 2px 3px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
+/* The arrow is drawn as two gradients, since a select takes no ::after. */
+.time-end select {
+  appearance: none;
+  padding: 2px 16px 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%) right 8px center / 4px 4px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ink-3) 50%) right 4px center / 4px 4px no-repeat;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.time-end select:hover { background-color: var(--hover); }
+.time-end select:focus-visible { outline: none; background-color: var(--accent-soft); }
+/* Hour and minute lean on the colon, so a one-digit hour leaves no gap. */
+.time-end input:first-of-type { text-align: right; }
+.time-end input:last-of-type { text-align: left; }
+.time-end input:focus { outline: none; background: var(--accent-soft); }
 .setting-access { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
 .setting-access .warn-text { color: var(--warn); }
 .access-scope { margin: 0 0 14px; padding-left: 1.2em; color: var(--ink-2); line-height: 1.6; }

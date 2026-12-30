@@ -62,7 +62,6 @@
         text.appendChild(el('span', null, t().dropBody));
         drop.appendChild(text);
         const choose = el('button', 'button', s().choose);
-        choose.type = 'button';
         choose.addEventListener('click', async () => addTargets(await window.turink.pickPaths(false)));
         drop.appendChild(choose);
       }
@@ -95,7 +94,6 @@
           el('h2', null, format(zipsOnly() ? t().zipsSelected : t().itemsSelected, { count: state.targets.length }))
         );
         const clear = el('button', 'text-button', t().clearAll);
-        clear.type = 'button';
         clear.addEventListener('click', () => {
           state.targets = [];
           render();
@@ -112,7 +110,6 @@
           text.appendChild(el('span', 'file-path', target.slice(0, target.length - baseName(target).length)));
           item.appendChild(text);
           const remove = el('button', 'icon-button');
-          remove.type = 'button';
           remove.title = t().remove;
           remove.setAttribute('aria-label', t().remove);
           remove.appendChild(icon('close', null, 14));
@@ -144,7 +141,6 @@
           const tabs = el('div', 'segmented');
           for (const mode of available) {
             const tab = el('button', 'segment', t()[mode]);
-            tab.type = 'button';
             tab.setAttribute('aria-pressed', String(state.mode === mode));
             tab.addEventListener('click', () => {
               state.mode = mode;
@@ -190,7 +186,6 @@
 
         const bar = el('div', 'action-bar');
         const go = el('button', 'button primary large', t()[state.mode]);
-        go.type = 'button';
         go.addEventListener('click', () => perform(go));
         bar.appendChild(go);
         bar.appendChild(ctx.commandButton(commandFor));

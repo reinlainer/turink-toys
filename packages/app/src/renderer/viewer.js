@@ -315,7 +315,6 @@
         poster.src = `turink-thumb://t/${encodeURIComponent(file)}?s=1024`;
         const fallback = el('div', 'fallback');
         const open = el('button', null, t.openDefault);
-        open.type = 'button';
         open.addEventListener('click', () => window.turink.openDefault(file));
         fallback.append(el('span', null, t.cannotPlay), open);
         ui.media.append(poster, fallback);

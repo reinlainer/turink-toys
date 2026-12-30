@@ -5,6 +5,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
 const { dirs } = require('../../kernel/paths');
+const { plist } = require('../../kernel/plist');
 const { sudoWithoutPassword } = require('../../kernel/privilege');
 
 const exec = promisify(execFile);
@@ -76,30 +77,12 @@ function restoreDaemonPlist(restoreAt) {
     `/bin/rm -f ${DAEMON_PLIST}`,
     `/bin/launchctl bootout system/${DAEMON_LABEL}`,
   ].join('; ');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>${DAEMON_LABEL}</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/sh</string>
-    <string>-c</string>
-    <string>${script.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</string>
-  </array>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Month</key><integer>${at.getMonth() + 1}</integer>
-    <key>Day</key><integer>${at.getDate()}</integer>
-    <key>Hour</key><integer>${at.getHours()}</integer>
-    <key>Minute</key><integer>${at.getMinutes()}</integer>
-  </dict>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-`;
+  return plist({
+    Label: DAEMON_LABEL,
+    ProgramArguments: ['/bin/sh', '-c', script],
+    StartCalendarInterval: { Month: at.getMonth() + 1, Day: at.getDate(), Hour: at.getHours(), Minute: at.getMinutes() },
+    RunAtLoad: true,
+  });
 }
 
 // A LaunchAgent runs as the user and cannot undo a root-owned pmset setting, so

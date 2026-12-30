@@ -42,11 +42,9 @@
       head.appendChild(ctx.header(s().nav.folders, t().subtitle));
       const buttons = el('div', 'folders-buttons');
       const groupButton = el('button', 'button');
-      groupButton.type = 'button';
       groupButton.append(icon('plus', null, 14), el('span', null, t().addGroup));
       groupButton.addEventListener('click', createGroup);
       const addButton = el('button', 'button primary');
-      addButton.type = 'button';
       addButton.append(icon('plus', null, 14), el('span', null, t().add));
       addButton.addEventListener('click', () => pick(null));
       buttons.append(groupButton, addButton);
@@ -273,7 +271,6 @@
 
       function actionButton(name, label, onClick, tone) {
         const button = el('button', 'icon-button folder-action' + (tone ? ` ${tone}` : ''));
-        button.type = 'button';
         button.title = label;
         button.setAttribute('aria-label', label);
         button.appendChild(icon(name, null, 15));

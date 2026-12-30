@@ -3,7 +3,7 @@
 const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const catalog = require('./catalog');
-const { row, formatBytes } = require('../../kernel/present');
+const { row } = require('../../kernel/present');
 
 
 // Separated from disk.report because building a valid --targets argument should

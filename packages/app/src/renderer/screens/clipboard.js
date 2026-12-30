@@ -13,6 +13,7 @@
 
 (function () {
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
+  const { switchInput, settingHead } = window.TurinkDom;
   const { thumbURL } = window.TurinkImagesPreview;
   const { pressIntent, Selection, rectFrom, hitsIn, edgeScroll } = window.TurinkClipSelection;
 
@@ -45,38 +46,19 @@
       // ------------------------------------------------ collection switch
 
       const card = el('section', 'card setting-card clip-setting');
-      const head = el('div', 'setting-head');
-      const text = el('div', 'setting-text');
-      // One string with a line per point, so a translation may use a
-      // different number of lines.
-      const points = (lines, className) => {
-        const list = el('ul', `setting-points${className ? ` ${className}` : ''}`);
-        for (const line of lines.split('\n').filter(Boolean)) list.appendChild(el('li', null, line));
-        return list;
-      };
-      text.appendChild(el('h2', null, t().collect));
-      text.appendChild(points(t().collectPoints));
-      head.appendChild(text);
-      const side = el('div', 'clip-setting-side');
-      const toggle = el('input', 'switch');
-      toggle.type = 'checkbox';
-      toggle.setAttribute('role', 'switch');
-      toggle.setAttribute('aria-label', t().collect);
-      side.appendChild(toggle);
-      head.appendChild(side);
-      card.appendChild(head);
-      root.appendChild(card);
-
       // The switch shows what the core reports back, not the click, so a
       // failed change leaves it where it was.
-      toggle.addEventListener('change', async () => {
-        const wanted = toggle.checked;
+      const toggle = switchInput(t().collect, false, async (on) => {
         toggle.disabled = true;
-        const outcome = await ctx.peek('clipboard.collect', { on: wanted });
+        const outcome = await ctx.peek('clipboard.collect', { on });
         toggle.disabled = false;
         if (!outcome.ok) ctx.toast([outcome.error.message, outcome.error.hint].filter(Boolean).join(' '), 'error');
         await reload();
       });
+      const side = el('div', 'clip-setting-side');
+      side.appendChild(toggle);
+      card.appendChild(settingHead({ title: t().collect, lines: t().collectPoints, control: side }));
+      root.appendChild(card);
 
       // ------------------------------------------------ gallery
 
@@ -87,11 +69,7 @@
 
       const bar = el('div', 'clip-bar');
       const count = el('span', 'clip-bar-count');
-      const button = (label, className = '') => {
-        const b = el('button', `button small ${className}`.trim(), label);
-        b.type = 'button';
-        return b;
-      };
+      const button = (label, className = '') => el('button', `button small ${className}`.trim(), label);
       const selectAllButton = button(t().selectAll);
       const clearButton = button(s().selectNone);
       const reveal = button(t().openFolder);

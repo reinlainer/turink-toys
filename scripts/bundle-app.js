@@ -4,6 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { plist } = require('../packages/core/src/kernel/plist');
+const { readConfig, withSigning } = require('./signing');
 
 // Builds a real .app around the Electron binary.
 //
@@ -13,9 +15,8 @@ const { execFileSync } = require('child_process');
 // "Electron" no matter what app.setName reports. Only an actual bundle fixes
 // that, which is why this exists before the packaging step proper.
 //
-// Nothing here is a substitute for a release build. It produces an unsigned
-// bundle for local use and takes no dependency beyond what is already
-// installed.
+// The bundle is signed as signing.js describes, is not notarised, and takes no
+// dependency beyond what is already installed.
 
 const ROOT = path.resolve(__dirname, '..');
 // The identifier keeps the hyphenated form, because that is what the repository
@@ -46,36 +47,6 @@ const SOURCE = path.join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app
 
 function version() {
   return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-}
-
-// Values are strings, booleans, lists or nested dictionaries; nothing else
-// appears in the bundle's Info.plist.
-function plistValue(value, indent) {
-  const pad = '  '.repeat(indent);
-  if (typeof value === 'boolean') return `${pad}<${value}/>`;
-  if (Array.isArray(value)) {
-    return `${pad}<array>\n${value.map((item) => plistValue(item, indent + 1)).join('\n')}\n${pad}</array>`;
-  }
-  if (value && typeof value === 'object') return `${pad}<dict>\n${plistEntries(value, indent + 1)}\n${pad}</dict>`;
-  return `${pad}<string>${value}</string>`;
-}
-
-function plistEntries(fields, indent) {
-  const pad = '  '.repeat(indent);
-  return Object.entries(fields)
-    .map(([key, value]) => `${pad}<key>${key}</key>\n${plistValue(value, indent)}`)
-    .join('\n');
-}
-
-function plist(fields) {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-${plistEntries(fields, 1)}
-</dict>
-</plist>
-`;
 }
 
 // Every package the named workspace packages depend on, directly or through
@@ -223,13 +194,16 @@ function main() {
   copyRuntime(BUNDLE);
 
   // Rewriting the bundle invalidates Electron's signature, and an arm64 binary
-  // will not launch unsigned. Re-signing ad hoc is what makes it runnable.
-  execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', BUNDLE], {
-    stdio: 'inherit',
-  });
+  // will not launch unsigned.
+  const signing = readConfig();
+  withSigning((sign) => sign(BUNDLE, ['--deep']), signing);
 
   process.stdout.write(`Built ${BUNDLE}\n`);
-  process.stdout.write('Unsigned and not notarised. For local use only.\n');
+  process.stdout.write(
+    signing
+      ? 'Signed with the configured certificate, not notarised.\n'
+      : 'Signed ad hoc, because no certificate is configured. Permissions will not carry over to the next build.\n'
+  );
   if (!RELEASE) {
     process.stdout.write(
       `Development build, identified as ${BUNDLE_ID}. It will not collide with an\n` +

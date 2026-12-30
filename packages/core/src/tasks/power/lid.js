@@ -44,8 +44,8 @@ register(
         minutes: {
           label: 'Restore after',
           type: 'integer',
-          minimum: 5,
-          maximum: 720,
+          minimum: 1,
+          maximum: 1440,
           default: DEFAULT_RESTORE_MINUTES,
           description: 'How long before sleep is restored automatically.',
         },

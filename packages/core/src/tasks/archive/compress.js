@@ -3,7 +3,6 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const yazl = require('yazl');
 const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const { fail } = require('../../kernel/errors');
@@ -123,7 +122,9 @@ async function writeArchive(run, items, destination) {
   // Writing to a temporary file and moving it into place on success means a
   // failed run never leaves a half-written archive that still looks usable.
   const temp = path.join(os.tmpdir(), `turink-${process.pid}-${Date.now()}.zip`);
-  const zip = new yazl.ZipFile();
+  // Loaded on use: every command loads this module, and few write an archive.
+  const { ZipFile } = require('yazl');
+  const zip = new ZipFile();
   const renames = [];
   const seen = new Set();
   let files = 0;

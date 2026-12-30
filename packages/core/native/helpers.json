@@ -1,9 +1,9 @@
 [
   {
-    "source": "scroll-reverser.swift",
-    "executable": "scroll-reverser",
-    "name": "Turink-Toys Scroll Reverser",
-    "identifier": "toys.turink.app.scroll-reverser"
+    "source": "mouse-tools.swift",
+    "executable": "mouse-tools",
+    "name": "Turink-Toys Mouse",
+    "identifier": "toys.turink.app.mouse"
   },
   {
     "source": "default-app.swift",

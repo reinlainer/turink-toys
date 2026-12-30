@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('turink', {
   setLoginItem: (enabled) => ipcRenderer.invoke('login:set', enabled),
   openExternal: (url) => ipcRenderer.invoke('shell:external', url),
   openSettings: (pane) => ipcRenderer.invoke('shell:settings', pane),
+  revealMouseHelper: () => ipcRenderer.invoke('mouse:revealHelper'),
   fullDiskAccess: () => ipcRenderer.invoke('access:fullDisk'),
   mailAccount: () => ipcRenderer.invoke('mail:account'),
   saveMailAccount: (form) => ipcRenderer.invoke('mail:save', form),

@@ -6,115 +6,150 @@
 // newly added task reachable from the window before anyone designs for it.
 
 (function () {
-  const { statusLine } = window.TurinkDom;
+  const { statusLine, points, switchInput, settingHead, activeMark } = window.TurinkDom;
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
 
   // While the helper is starting or waiting for permission the state changes
   // without the window doing anything, so it is read again until it settles.
-  const PENDING = ['starting', 'needs-permission', 'stopped'];
+  const PENDING = ['starting', 'needs-permission', 'shortcut-off', 'stopped'];
 
   screens.push({
     id: 'other',
     icon: 'other',
     // The cards' own tasks. app.js appends the unclaimed ones as `generated`.
-    tasks: ['mouse.status', 'mouse.reverse', 'tunnel.status', 'tunnel.enable', 'tunnel.target', 'tunnel.install', 'tunnel.uninstall'],
+    tasks: ['mouse.status', 'mouse.reverse', 'mouse.capture', 'tunnel.status', 'tunnel.enable', 'tunnel.target', 'tunnel.install', 'tunnel.uninstall'],
 
     mount(root, ctx) {
       const { s } = ctx;
       root.appendChild(ctx.header(s().nav.other, s().other.subtitle));
 
-      let timer = null;
-      let tunnelTimer = null;
-      if (ctx.taskById('mouse.reverse')) timer = mountWheelCard(root, ctx);
-      if (ctx.taskById('tunnel.status')) tunnelTimer = mountTunnelCard(root, ctx);
+      const cards = [];
+      if (ctx.taskById('mouse.status')) cards.push(mountMouseCard(root, ctx));
+      if (ctx.taskById('tunnel.status')) cards.push(mountTunnelCard(root, ctx));
       mountGenerated(root, ctx, (this.generated || []).map(ctx.taskById).filter(Boolean));
-      // A refresh already waiting on the core when the screen closes would
-      // otherwise schedule itself again, so each timer is marked stopped.
-      this.unmount = () => {
-        for (const t of [timer, tunnelTimer]) {
-          if (!t) continue;
-          t.stopped = true;
-          clearTimeout(t.id);
-        }
-      };
+      this.unmount = () => cards.forEach((card) => card.stop());
     },
   });
 
-  function mountWheelCard(root, ctx) {
+  // Keeps a card in step with a state that changes without the window doing
+  // anything: reads it, and again every two seconds for as long as `again` says.
+  // The card is drawn when the state changed, or when `refresh` is called after
+  // an action. Drawing it over on every read would take the keyboard focus off
+  // whatever in it had it. `draw` returns false to be asked again next time.
+  function follow(ctx, task, { draw, again }) {
+    let timer = null;
+    let stopped = false;
+    let status = null;
+    let drawn = null;
+
+    async function read(force) {
+      const outcome = await ctx.peek(task);
+      // The screen may have closed, or another read finished, in the meantime.
+      if (stopped) return;
+      if (outcome.ok) status = outcome.result;
+      const now = JSON.stringify(status);
+      if ((force || now !== drawn) && draw(status) !== false) drawn = now;
+      clearTimeout(timer);
+      if (again(status)) timer = setTimeout(read, 2000);
+    }
+
+    return {
+      refresh: () => read(true),
+      stop() {
+        stopped = true;
+        clearTimeout(timer);
+      },
+    };
+  }
+
+  // The mouse tools share one helper and its permission, so they share a card: a switch for each, and the helper's state once below them.
+  const MOUSE_TOOLS = [
+    { task: 'mouse.reverse', words: 'wheel', read: (status) => ({ on: status.reversing, helper: status.helper }) },
+    { task: 'mouse.capture', words: 'capture', read: (status) => status.capture },
+  ];
+
+  function mountMouseCard(root, ctx) {
     const { el, s } = ctx;
     const t = () => s().other;
     const card = el('section', 'card setting-card');
     root.appendChild(card);
     let status = null;
-    const timer = { id: null };
 
-    async function refresh() {
-      clearTimeout(timer.id);
-      const outcome = await ctx.peek('mouse.status');
-      if (timer.stopped) return;
-      if (outcome.ok) status = outcome.result;
-      render();
-      if (status && PENDING.includes(status.helper)) timer.id = setTimeout(refresh, 2000);
+    const read = (tool) => (status ? tool.read(status) : { on: false, helper: 'off' });
+
+    const { refresh, stop } = follow(ctx, 'mouse.status', {
+      draw(next) {
+        status = next;
+        render();
+      },
+      again: () => MOUSE_TOOLS.some((tool) => PENDING.includes(read(tool).helper)),
+    });
+
+    function toolRow(tool) {
+      const title = t()[`${tool.words}Title`];
+      const { on, helper } = read(tool);
+      // The switch shows the state read back from the core, not the click, so
+      // a failed run leaves it where it was. Both wait while one is changing,
+      // since the change restarts the helper they share.
+      const toggle = switchInput(title, on, async (wanted) => {
+        for (const other of card.querySelectorAll('input.switch')) other.disabled = true;
+        await ctx.run(tool.task, wanted ? {} : { off: true }, { label: title });
+        refresh();
+      });
+      toggle.disabled = !status;
+      return settingHead({
+        title,
+        lines: t()[`${tool.words}Points`],
+        warning: helper === 'shortcut-off' ? t().captureShortcutOff : null,
+        control: toggle,
+      });
+    }
+
+    // Null when there is nothing to say of the helper: every tool is off, or the
+    // only one on is held up by its shortcut, which its own row explains.
+    function helperLine() {
+      const helpers = MOUSE_TOOLS.map(read).filter((tool) => tool.on).map((tool) => tool.helper);
+      if (helpers.length === 0) return null;
+      const controls = el('div', 'setting-controls');
+      const warn = (words, steps) => {
+        const box = el('div', 'setting-text full');
+        box.appendChild(el('p', 'warning', words));
+        if (steps) box.appendChild(points(steps));
+        controls.appendChild(box);
+      };
+      if (helpers.includes('needs-permission')) {
+        warn(t().mouseNeedsPermission, t().mousePermissionPoints);
+        const open = el('button', 'button', t().mouseOpenSettings);
+        open.addEventListener('click', () => window.turink.openSettings('accessibility'));
+        const reveal = el('button', 'button', t().mouseRevealHelper);
+        reveal.addEventListener('click', () => window.turink.revealMouseHelper());
+        controls.append(open, reveal);
+      } else if (helpers.includes('stopped')) {
+        warn(t().mouseStopped);
+      } else if (helpers.includes('starting')) {
+        controls.appendChild(el('span', 'muted', t().mouseStarting));
+      } else if (!helpers.includes('active')) {
+        return null;
+      } else {
+        controls.appendChild(activeMark(t().mouseActive));
+      }
+      return controls;
     }
 
     function render() {
-      const on = Boolean(status && status.reversing);
-      const helper = (status && status.helper) || 'off';
       card.textContent = '';
-      card.classList.toggle('active', helper === 'active');
-
-      const head = el('div', 'setting-head');
-      const text = el('div', 'setting-text');
-      text.appendChild(el('h2', null, t().wheelTitle));
-      const list = el('ul', 'setting-points');
-      // One string with a line per item, so a translation may use a different
-      // number of lines.
-      for (const line of t().wheelPoints.split('\n').filter(Boolean)) list.appendChild(el('li', null, line));
-      text.appendChild(list);
-      head.appendChild(text);
-
-      // The switch shows the state read back from the core, not the click, so
-      // a failed run leaves it where it was.
-      const toggle = el('input', 'switch');
-      toggle.type = 'checkbox';
-      toggle.setAttribute('role', 'switch');
-      toggle.setAttribute('aria-label', t().wheelTitle);
-      toggle.checked = on;
-      toggle.disabled = !status;
-      toggle.addEventListener('change', async () => {
-        toggle.disabled = true;
-        await ctx.run('mouse.reverse', toggle.checked ? {} : { off: true }, { label: t().wheelTitle });
-        refresh();
+      card.classList.toggle('active', MOUSE_TOOLS.some((tool) => read(tool).helper === 'active'));
+      MOUSE_TOOLS.forEach((tool, index) => {
+        if (index > 0) card.appendChild(el('div', 'card-divider'));
+        card.appendChild(toolRow(tool));
       });
-      head.appendChild(toggle);
-      card.appendChild(head);
-
-      if (!on) return;
-      const controls = el('div', 'setting-controls');
-      if (helper === 'active') {
-        const state = el('span', 'status-on');
-        state.appendChild(el('span', 'status-dot'));
-        state.appendChild(el('span', null, t().wheelActive));
-        controls.appendChild(state);
-      } else if (helper === 'needs-permission') {
-        const box = el('div', 'setting-text');
-        box.appendChild(el('p', 'warning', t().wheelNeedsPermission));
-        controls.appendChild(box);
-        const open = el('button', 'button', t().wheelOpenSettings);
-        open.type = 'button';
-        open.addEventListener('click', () => window.turink.openSettings('accessibility'));
-        controls.appendChild(open);
-      } else if (helper === 'stopped') {
-        controls.appendChild(el('p', 'warning', t().wheelStopped));
-      } else {
-        controls.appendChild(el('span', 'muted', t().wheelStarting));
-      }
-      card.appendChild(controls);
+      const line = helperLine();
+      if (line) card.append(el('div', 'card-divider'), line);
     }
 
     render();
     refresh();
-    return timer;
+    return { stop };
   }
 
   // The proxy tunnel card. The daemon decides on its own when the tunnel is up,
@@ -127,21 +162,22 @@
     const t = () => s().other;
     const card = el('section', 'card setting-card tunnel-card');
     root.appendChild(card);
-    const timer = { id: null };
     let status = null;
     let installing = false; // the switch was turned on before the tunnel was installed
     let removedNote = false;
     let draft = null; // server and port being edited, before Save
 
-    async function refresh() {
-      clearTimeout(timer.id);
-      const outcome = await ctx.peek('tunnel.status');
-      if (timer.stopped) return;
-      if (outcome.ok) status = outcome.result;
-      // Typing in a field must not be undone by a redraw.
-      if (!card.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') render();
-      timer.id = setTimeout(refresh, 2000);
-    }
+    const { refresh, stop } = follow(ctx, 'tunnel.status', {
+      draw(next) {
+        status = next;
+        // Typing in a field must not be undone by a redraw.
+        const field = document.activeElement;
+        if (card.contains(field) && field.type === 'text') return false;
+        render();
+        return true;
+      },
+      again: () => true,
+    });
 
     // The wording of the time lives in the strings, so a locale can spell it
     // out (오후 2시 42분) or keep the clock form (2:42 PM).
@@ -189,7 +225,6 @@
         }
         if (!isDefault) {
           const reset = el('button', 'text-button', t().tunnelReset);
-          reset.type = 'button';
           reset.addEventListener('click', async () => {
             draft = null;
             await ctx.run('tunnel.target', { default: true }, { label: t().tunnelTitle, quiet: true });
@@ -199,7 +234,6 @@
         }
         if (changed) {
           const save = el('button', 'button primary small', t().tunnelSave);
-          save.type = 'button';
           save.addEventListener('click', async () => {
             const outcome = await ctx.run('tunnel.target', { server: draft.server, port: Number(draft.port) }, { label: t().tunnelTitle, quiet: true });
             if (outcome.ok) draft = null;
@@ -218,33 +252,19 @@
       const on = installed && status.enabled;
       card.classList.toggle('active', Boolean(status && status.state === 'on'));
 
-      const head = el('div', 'setting-head');
-      const text = el('div', 'setting-text');
-      text.appendChild(el('h2', null, t().tunnelTitle));
-      const list = el('ul', 'setting-points');
-      for (const line of t().tunnelPoints.split('\n').filter(Boolean)) list.appendChild(el('li', null, line));
-      text.appendChild(list);
-      head.appendChild(text);
-
-      const toggle = el('input', 'switch');
-      toggle.type = 'checkbox';
-      toggle.setAttribute('role', 'switch');
-      toggle.setAttribute('aria-label', t().tunnelTitle);
-      toggle.checked = on || installing;
-      toggle.disabled = !status;
-      toggle.addEventListener('change', async () => {
+      const toggle = switchInput(t().tunnelTitle, on || installing, async (wanted) => {
         removedNote = false;
         if (!installed) {
-          installing = toggle.checked;
+          installing = wanted;
           render();
           return;
         }
         toggle.disabled = true;
-        await ctx.run('tunnel.enable', toggle.checked ? {} : { off: true }, { label: t().tunnelTitle, quiet: true });
+        await ctx.run('tunnel.enable', wanted ? {} : { off: true }, { label: t().tunnelTitle, quiet: true });
         refresh();
       });
-      head.appendChild(toggle);
-      card.appendChild(head);
+      toggle.disabled = !status;
+      card.appendChild(settingHead({ title: t().tunnelTitle, lines: t().tunnelPoints, control: toggle }));
 
       if (!status) return;
 
@@ -254,7 +274,6 @@
         card.appendChild(el('p', 'notice', t().tunnelInstallBody));
         const row = el('div', 'setting-controls');
         const install = el('button', 'button primary', t().tunnelInstall);
-        install.type = 'button';
         install.addEventListener('click', async () => {
           install.disabled = true;
           const outcome = await ctx.runElevated('tunnel.install', {}, t().tunnelTitle);
@@ -263,7 +282,6 @@
           refresh();
         });
         const cancel = el('button', 'button', t().tunnelCancel);
-        cancel.type = 'button';
         cancel.addEventListener('click', () => {
           installing = false;
           render();
@@ -278,7 +296,6 @@
         if (installed) {
           const foot = el('div', 'card-foot');
           const remove = el('button', 'text-button subtle', t().tunnelRemove);
-          remove.type = 'button';
           remove.addEventListener('click', async () => {
             const ok = await ctx.sheet.open({
               title: t().tunnelRemoveTitle,
@@ -323,7 +340,7 @@
 
     render();
     refresh();
-    return timer;
+    return { stop };
   }
 
   function mountGenerated(root, ctx, tasks) {
@@ -352,7 +369,6 @@
       tabs.hidden = tasks.length < 2;
       for (const task of tasks) {
         const tab = el('button', 'segment', task.title);
-        tab.type = 'button';
         tab.setAttribute('aria-pressed', String(task === chosen));
         tab.addEventListener('click', () => {
           chosen = task;
@@ -376,7 +392,6 @@
       card.appendChild(form);
 
       const bar = el('div', 'action-bar');
-      go.type = 'button';
       go.addEventListener('click', async () => {
         const outcome = await ctx.run(chosen.id, state);
         if (outcome.ok) results.insertBefore(ctx.resultCard(outcome.shown, { title: chosen.title }), results.firstChild);

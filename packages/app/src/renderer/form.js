@@ -45,7 +45,6 @@
 
     const row = el('div', 'path-field');
     const choose = el('button', 'button', strings.choose);
-    choose.type = 'button';
     choose.addEventListener('click', async () => {
       const picked = await window.turink.pickPaths(false);
       if (picked.length === 0) return;
@@ -54,7 +53,6 @@
       onChange();
     });
     const clear = el('button', 'button', strings.clear);
-    clear.type = 'button';
     clear.addEventListener('click', () => {
       state[name] = [];
       render();
@@ -79,7 +77,6 @@
 
     const multiple = rule.type === 'array';
     const button = el('button', 'picker');
-    button.type = 'button';
 
     const summary = el('span', 'picker-summary');
     const chevron = el('span', 'picker-chevron', '\u2304');

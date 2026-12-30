@@ -100,7 +100,6 @@
           )
         );
         const again = el('button', 'button small', t().measure);
-        again.type = 'button';
         again.disabled = state.measuring;
         again.addEventListener('click', () => measure(true));
         side.appendChild(again);
@@ -162,7 +161,6 @@
           const note = el('div', 'hidden-note');
           note.appendChild(el('span', null, format(t().absent, { count: absent.length })));
           const toggle = el('button', 'text-button', state.showAbsent ? t().hideAbsent : t().showAbsent);
-          toggle.type = 'button';
           toggle.addEventListener('click', () => {
             state.showAbsent = !state.showAbsent;
             renderTable();
@@ -198,7 +196,6 @@
 
         bar.appendChild(ctx.commandButton(() => (chosen.length ? ctx.command('disk.clean', input()) : '')));
         const go = el('button', 'button danger', t().clean);
-        go.type = 'button';
         go.disabled = chosen.length === 0;
         go.addEventListener('click', clean);
         bar.appendChild(go);
@@ -268,41 +265,19 @@
       // ------------------------------------------------ recent
 
       function renderRecent() {
-        recent.textContent = '';
-        recent.appendChild(el('h2', null, t().recent));
-        if (state.recent.length === 0) {
-          recent.appendChild(el('p', 'empty', t().noRecent));
-          return;
-        }
-        const list = el('div', 'rows');
-        for (const entry of state.recent) {
-          const row = el('div', 'row');
-          row.appendChild(icon('undo', 'row-icon'));
-          const text = el('div', 'row-text');
-          text.appendChild(el('span', 'row-title', [...new Set(entry.names)].map(nameOf).join(', ')));
-          text.appendChild(
-            el(
-              'span',
-              'row-note',
-              `${ctx.relativeTime(entry.startedAt)} · ${format(t().recentRow, { count: entry.count, size: formatBytes(entry.bytes) })}`
-            )
-          );
-          row.appendChild(text);
-          const undo = el('button', 'button small', s().undo);
-          undo.type = 'button';
-          undo.addEventListener('click', async () => {
-            undo.disabled = true;
-            const outcome = await ctx.run('disk.restore', { run: entry.run });
-            undo.disabled = false;
-            if (outcome.ok) {
-              loadRecent();
-              measure(true);
-            }
-          });
-          row.appendChild(undo);
-          list.appendChild(row);
-        }
-        recent.appendChild(list);
+        ctx.drawRecent(recent, {
+          title: t().recent,
+          empty: t().noRecent,
+          entries: state.recent,
+          name: (entry) => [...new Set(entry.names)].map(nameOf).join(', '),
+          note: (entry) => format(t().recentRow, { count: entry.count, size: formatBytes(entry.bytes) }),
+          label: s().undo,
+          task: 'disk.restore',
+          restored() {
+            loadRecent();
+            measure(true);
+          },
+        });
       }
 
       renderSummary();

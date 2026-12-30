@@ -15,6 +15,7 @@ const files = require('./files');
 const { createViewer } = require('./viewer-window');
 const helperWatcher = require('./helper-watcher');
 const createClaudes = require('./claudes').create;
+const { createRunner } = require('./task-runner');
 
 const ASSETS = path.join(__dirname, '..', 'assets', 'generated');
 
@@ -28,7 +29,6 @@ const { validateInput } = require('@turink/core/src/kernel/manifest');
 const { hasFullDiskAccess } = require('@turink/core/src/kernel/access');
 const lidAccess = require('@turink/core/src/tasks/power/lid-access');
 const { execFile } = require('child_process');
-const { Worker } = require('worker_threads');
 const execFileAsync = require('util').promisify(execFile);
 
 // The identifier and the executable stay hyphenated because a command is typed
@@ -461,34 +461,8 @@ function buildUiStrings() {
 }
 
 // Every run a window starts goes through a worker thread, so a task that walks
-// a large tree cannot freeze the window while it works. Resolves with the
-// outcome, or rejects with { error, payload, runId } as the core reported it.
-function runInWorker(taskId, input, options, hooks = {}) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(path.join(__dirname, 'task-worker.js'), {
-      workerData: { taskId, input, options },
-    });
-    let settled = false;
-    worker.on('message', (message) => {
-      if (message.type === 'start' && hooks.onStart) hooks.onStart(message.runId);
-      else if (message.type === 'event' && hooks.onEvent) hooks.onEvent(message.record);
-      else if (message.type === 'done') {
-        settled = true;
-        resolve(message.outcome);
-      } else if (message.type === 'error') {
-        settled = true;
-        reject(message);
-      }
-    });
-    worker.on('error', (err) => {
-      settled = true;
-      reject({ error: { code: 'FAILED', message: err.message, retryable: false } });
-    });
-    worker.on('exit', (code) => {
-      if (!settled) reject({ error: { code: 'FAILED', message: `The task stopped unexpectedly (${code}).`, retryable: false } });
-    });
-  });
-}
+// a large tree cannot freeze the window while it works.
+const runInWorker = createRunner();
 
 // Runs a task in this app's own process, as the person using it.
 async function runHere(taskId, input, confirm) {
@@ -814,6 +788,7 @@ ipcMain.handle('settings:lastTask', (event, taskId) => {
   return settings.get('lastTask', null);
 });
 ipcMain.handle('runs:read', (event, runId) => journal.read(runId));
+ipcMain.handle('mouse:revealHelper', () => shell.showItemInFolder(core.mouse.permissionApp()));
 ipcMain.handle('shell:reveal', (event, target) => shell.showItemInFolder(target));
 
 // Handing files to Finder and other apps. The window the request came from is

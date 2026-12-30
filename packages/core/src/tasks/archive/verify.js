@@ -4,7 +4,7 @@ const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const { inspect, resolveNames } = require('./read');
 const { sanitizePath } = require('./names');
-const { row, formatBytes } = require('../../kernel/present');
+const { row } = require('../../kernel/present');
 
 
 // Answers one question: will this archive open cleanly on Windows? The checks

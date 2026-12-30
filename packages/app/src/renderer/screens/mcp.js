@@ -42,7 +42,6 @@
         tabs.textContent = '';
         for (const tool of TOOLS) {
           const tab = el('button', 'segment', tool.tab(s()));
-          tab.type = 'button';
           tab.setAttribute('aria-pressed', String(tool.id === chosen));
           tab.addEventListener('click', () => {
             chosen = tool.id;
@@ -108,7 +107,6 @@
 
     function button(label, className, taskId, client) {
       const b = el('button', className, label);
-      b.type = 'button';
       b.disabled = working !== null;
       b.addEventListener('click', () => change(taskId, client));
       return b;
@@ -276,18 +274,15 @@
         actions.appendChild(el('span', 'muted', t().mailChecking));
       } else {
         const ok = el('button', 'button primary', t().mailSave);
-        ok.type = 'button';
         ok.addEventListener('click', () => save(false));
         actions.appendChild(ok);
         if (problem && problem.offerSkip) {
           const anyway = el('button', 'button', t().mailSaveAnyway);
-          anyway.type = 'button';
           anyway.addEventListener('click', () => save(true));
           actions.appendChild(anyway);
         }
         if (account) {
           const cancel = el('button', 'text-button', t().mailCancel);
-          cancel.type = 'button';
           cancel.addEventListener('click', () => {
             editing = false;
             problem = null;
@@ -354,10 +349,8 @@
 
       const foot = el('div', 'setting-controls');
       const change = el('button', 'button', t().mailChange);
-      change.type = 'button';
       change.addEventListener('click', startEditing);
       const remove = el('button', 'text-button subtle', t().mailRemove);
-      remove.type = 'button';
       remove.addEventListener('click', async () => {
         const ok = await ctx.sheet.open({
           title: t().mailRemoveTitle,

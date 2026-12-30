@@ -42,6 +42,7 @@ require('./tasks/images/trash');
 require('./tasks/images/restore');
 require('./tasks/mouse/status');
 require('./tasks/mouse/reverse');
+require('./tasks/mouse/capture');
 require('./tasks/clipboard/list');
 require('./tasks/clipboard/save');
 require('./tasks/clipboard/copy');
@@ -70,6 +71,9 @@ module.exports = {
   images: require('./tasks/images/formats'),
   // The window runs the collecting helper itself and needs to know where.
   clipboard: require('./tasks/clipboard/store'),
+  // The window shows the helper in Finder, from where it is added to the
+  // permission list.
+  mouse: require('./tasks/mouse/helper'),
   // The window enters the mail account itself rather than through a task, so
   // the password never reaches the task kernel, the journal or an agent.
   mail: {

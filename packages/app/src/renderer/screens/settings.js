@@ -8,6 +8,7 @@
 
 (function () {
   const screens = (window.TurinkScreens = window.TurinkScreens || []);
+  const { switchInput } = window.TurinkDom;
   const order = window.TurinkMenuOrder;
 
   // Rows dragged here are told apart from anything else by this type; the
@@ -43,12 +44,9 @@
           const row = el('div', 'settings-row');
           const label = el('label', 'settings-label', s().loginItem.label);
           label.htmlFor = 'settings-login';
-          const toggle = el('input', 'switch');
-          toggle.type = 'checkbox';
+          // Named by the label beside it.
+          const toggle = switchInput(null, login.enabled, (on) => ctx.setLoginItem(on));
           toggle.id = 'settings-login';
-          toggle.setAttribute('role', 'switch');
-          toggle.checked = login.enabled;
-          toggle.addEventListener('change', () => ctx.setLoginItem(toggle.checked));
           row.append(label, toggle);
           general.appendChild(row);
         }
@@ -156,7 +154,6 @@
         const head = el('div', 'card-head');
         head.appendChild(el('h2', null, title));
         const button = el('button', 'button small', resetLabel);
-        button.type = 'button';
         button.disabled = isDefault;
         button.addEventListener('click', reset);
         head.appendChild(button);
@@ -246,7 +243,6 @@
               row: (node, item) => {
                 const label = ctx.format(t().trayRemove, { name: item.label });
                 const remove = el('button', 'icon-button order-remove');
-                remove.type = 'button';
                 remove.title = label;
                 remove.setAttribute('aria-label', label);
                 remove.appendChild(ctx.icon('close', null, 15));
@@ -262,7 +258,6 @@
         const foot = el('div', 'order-foot');
         const missing = candidates.filter((id) => !current.includes(id));
         const add = el('button', 'button small order-add');
-        add.type = 'button';
         add.disabled = missing.length === 0;
         add.appendChild(ctx.icon('plus', null, 14));
         add.appendChild(el('span', null, t().trayAdd));

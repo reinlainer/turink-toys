@@ -64,7 +64,6 @@
 
     function button(className, iconName, label, key, onClick) {
       const b = el('button', className);
-      b.type = 'button';
       b.append(icon(iconName, null, 15), el('span', null, label));
       if (key) b.appendChild(el('span', 'kbd', key));
       b.addEventListener('click', onClick);
@@ -74,7 +73,6 @@
     // A square button with only an icon, named by its tooltip.
     function iconButton(iconName, label, onClick) {
       const b = el('button', 'images-tool');
-      b.type = 'button';
       b.title = label;
       b.setAttribute('aria-label', label);
       b.appendChild(icon(iconName, null, 15));

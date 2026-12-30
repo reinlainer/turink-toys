@@ -2,16 +2,16 @@
 
 const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
-const reverser = require('./reverser');
-const { presentWheel } = require('./present');
+const mouse = require('./helper');
+const { presentStatus } = require('./present');
 
 register(
   defineTask({
     id: 'mouse.status',
     title: 'Mouse wheel status',
-    summary: 'Report whether the mouse wheel direction is reversed',
+    summary: 'Report whether wheel reversal and wheel button capture are on',
     whenToUse:
-      'Checking whether wheel reversal is on and whether its helper is running or still waiting for the Accessibility permission. Reads state only.',
+      'Checking whether wheel reversal or wheel button capture is on and whether its helper is running or still waiting for its permission in System Settings. Reads state only.',
     risk: 'read',
     cost: 'instant',
     idempotent: true,
@@ -25,13 +25,18 @@ register(
           type: 'string',
           description: 'off, stopped, starting, needs-permission or active. Only active means the wheel is being reversed.',
         },
+        capture: {
+          type: 'object',
+          description: 'Holding the wheel button to take a screenshot: { on, helper }, with helper as above or shortcut-off when macOS has the screenshot shortcut turned off.',
+        },
       },
     },
     examples: [{ description: 'Read the current state', command: 'turink-toys mouse.status --json' }],
-    present: presentWheel,
+    present: presentStatus,
 
     async execute() {
-      return reverser.status();
+      const { reverse, capture, pid } = await mouse.status();
+      return { reversing: reverse.on, helper: reverse.helper, pid, capture };
     },
   })
 );

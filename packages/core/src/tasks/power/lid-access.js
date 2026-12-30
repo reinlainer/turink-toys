@@ -8,6 +8,7 @@ const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
 const { fail } = require('../../kernel/errors');
 const { requireRoot, isRoot } = require('../../kernel/privilege');
+const { plist } = require('../../kernel/plist');
 const { row } = require('../../kernel/present');
 const pmset = require('./pmset');
 
@@ -63,8 +64,6 @@ function currentUid() {
   return Number.isInteger(uid) && uid > 0 ? uid : null;
 }
 
-const xml = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 function sudoersRule(user) {
   // ALL is a sudoers keyword that would grant the commands to every user.
   if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(user) || user === 'ALL') {
@@ -97,30 +96,13 @@ function watchScript(pmsetPath = pmset.PMSET) {
 // inside this root-owned file, so there is no separate script to tamper with.
 function watchPlist(uid) {
   const where = locations(uid);
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>${xml(where.label)}</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/sh</string>
-    <string>-c</string>
-    <string>${xml(watchScript())}</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>RESTORE_FILE</key>
-    <string>${xml(where.restoreFile)}</string>
-  </dict>
-  <key>StartInterval</key>
-  <integer>60</integer>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-`;
+  return plist({
+    Label: where.label,
+    ProgramArguments: ['/bin/sh', '-c', watchScript()],
+    EnvironmentVariables: { RESTORE_FILE: where.restoreFile },
+    StartInterval: 60,
+    RunAtLoad: true,
+  });
 }
 
 function lstat(target) {

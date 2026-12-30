@@ -2,10 +2,7 @@
 
 const { defineTask } = require('../../kernel/manifest');
 const { register } = require('../../kernel/registry');
-const { fail } = require('../../kernel/errors');
-const journal = require('../../kernel/journal');
-const { restoreItems } = require('../../kernel/trash');
-const { row } = require('../../kernel/present');
+const { restoreInput, RESTORE_OUTPUT, presentRestore, restoreRun } = require('../../kernel/restore');
 
 register(
   defineTask({
@@ -18,75 +15,15 @@ register(
     cost: 'proportional',
     idempotent: false,
     errors: ['SRC_NOT_FOUND', 'NEEDS_PRIVILEGE', 'PARTIAL'],
-    input: {
-      type: 'object',
-      required: ['run'],
-      properties: {
-        run: {
-          label: 'Run identifier',
-          type: 'string',
-          positional: true,
-          description: 'Which cleanup to undo.',
-          // Recent runs rather than a task, since what can be restored is a
-          // matter of history rather than of configuration.
-          optionsFrom: { runs: 'disk.clean' },
-        },
-      },
-    },
-    output: {
-      type: 'object',
-      properties: {
-        restored: { type: 'array', description: 'Paths returned to their original location.' },
-      },
-    },
+    input: restoreInput('Which cleanup to undo.', 'disk.clean'),
+    output: RESTORE_OUTPUT,
     examples: [
       {
         description: 'Undo the cleanup recorded under a run identifier',
         command: 'turink-toys disk.restore 0mtcgh29y6f9826232b --json',
       },
     ],
-    present(result, t) {
-      return {
-        rows: [
-          row(t('result.restored', 'Restored'), String(((result && result.restored) || []).length), 'good'),
-          ((result && result.failed) || []).length > 0
-            ? row(t('result.failed', 'Failed'), String(result.failed.length), 'warn')
-            : null,
-        ].filter(Boolean),
-        notes: ((result && result.restored) || []).slice(0, 6),
-      };
-    },
-
-    async execute(run, input) {
-      const events = journal.read(input.run);
-      if (!events) {
-        fail('SRC_NOT_FOUND', `There is no run recorded under "${input.run}".`, {
-          hint: 'Run "turink-toys runs list --json" to find the identifier.',
-        });
-      }
-
-      const end = events.find((e) => e.event === 'run.end');
-      const trashed = end?.result?.trashed ?? [];
-
-      if (trashed.length === 0) {
-        fail('SRC_NOT_FOUND', `Run "${input.run}" moved nothing to the Trash.`, {
-          hint: 'Only a disk.clean run without --permanent can be restored.',
-        });
-      }
-      if (end.result.permanent) {
-        fail('SRC_NOT_FOUND', `Run "${input.run}" deleted permanently and cannot be undone.`, {
-          hint: 'Permanent deletions leave nothing in the Trash to return.',
-        });
-      }
-
-      const { restored, failed } = await restoreItems(run, trashed);
-
-      return {
-        sourceRun: input.run,
-        restored,
-        failed,
-        partial: failed.length > 0,
-      };
-    },
+    present: presentRestore,
+    execute: (run, input) => restoreRun(run, input.run, { tasks: ['disk.clean'], what: 'cleanup' }),
   })
 );

@@ -52,7 +52,6 @@
       search.appendChild(field);
       const count = el('span', 'muted');
       const refresh = el('button', 'icon-button');
-      refresh.type = 'button';
       refresh.title = t().refresh;
       refresh.setAttribute('aria-label', t().refresh);
       refresh.appendChild(icon('refresh', null, 16));
@@ -155,7 +154,6 @@
           box.appendChild(el('p', 'access-title', t().accessTitle));
           box.appendChild(el('p', 'access-text', format(t()[textKey], { count })));
           const open = el('button', 'button small primary', t().accessOpen);
-          open.type = 'button';
           open.addEventListener('click', openAccessSettings);
           box.appendChild(open);
           box.appendChild(el('p', 'access-hint', t().accessHint));
@@ -221,10 +219,8 @@
           line.appendChild(text);
           const paths = items.map((item) => item.path);
           const reveal = el('button', 'button small', t().reveal);
-          reveal.type = 'button';
           reveal.addEventListener('click', () => window.turink.revealFiles(paths));
           const finish = el('button', 'button small primary', t().pendingFinish);
-          finish.type = 'button';
           finish.addEventListener('click', () => finishCleanup(paths));
           line.append(reveal, finish);
           list.appendChild(line);
@@ -236,7 +232,6 @@
           const need = el('div', 'pending-access');
           need.appendChild(el('span', null, t().accessCard));
           const open = el('button', 'button small', t().accessOpen);
-          open.type = 'button';
           open.addEventListener('click', openAccessSettings);
           need.appendChild(open);
           pendingCard.appendChild(need);
@@ -337,7 +332,6 @@
         bar.appendChild(keep);
         bar.appendChild(ctx.commandButton(() => (chosen ? ctx.command('apps.uninstall', input()) : '')));
         const go = el('button', 'button danger', t().remove);
-        go.type = 'button';
         go.disabled = chosen === 0;
         go.addEventListener('click', remove);
         bar.appendChild(go);
@@ -437,36 +431,20 @@
       // ------------------------------------------------ recent
 
       function renderRecent() {
-        recent.textContent = '';
-        recent.appendChild(el('h2', null, t().recent));
-        if (state.recent.length === 0) {
-          recent.appendChild(el('p', 'empty', t().noRecent));
-          return;
-        }
-        const list = el('div', 'rows');
-        for (const entry of state.recent) {
-          const row = el('div', 'row');
-          row.appendChild(icon('undo', 'row-icon'));
-          const text = el('div', 'row-text');
-          const names = (entry.apps || []).join(', ');
-          text.appendChild(el('span', 'row-title', entry.cleanup ? format(t().recentCleanup, { apps: names }) : names));
-          text.appendChild(el('span', 'row-note', `${ctx.relativeTime(entry.startedAt)} · ${formatBytes(entry.bytes)}`));
-          row.appendChild(text);
-          const back = el('button', 'button small', t().putBack);
-          back.type = 'button';
-          back.addEventListener('click', async () => {
-            back.disabled = true;
-            const outcome = await ctx.run('apps.restore', { run: entry.run });
-            back.disabled = false;
-            if (outcome.ok) {
-              load();
-              loadRecent();
-            }
-          });
-          row.appendChild(back);
-          list.appendChild(row);
-        }
-        recent.appendChild(list);
+        const names = (entry) => (entry.apps || []).join(', ');
+        ctx.drawRecent(recent, {
+          title: t().recent,
+          empty: t().noRecent,
+          entries: state.recent,
+          name: (entry) => (entry.cleanup ? format(t().recentCleanup, { apps: names(entry) }) : names(entry)),
+          note: (entry) => formatBytes(entry.bytes),
+          label: t().putBack,
+          task: 'apps.restore',
+          restored() {
+            load();
+            loadRecent();
+          },
+        });
       }
 
       renderRows();

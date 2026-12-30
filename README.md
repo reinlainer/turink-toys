@@ -25,8 +25,8 @@ That installs the application into `/Applications` and the `turink-toys`
 command alongside it. `brew upgrade` updates both.
 
 Without Homebrew, download the archive from the releases page, move the
-application to `/Applications`, and clear the quarantine attribute, which an
-unsigned build needs in order to launch:
+application to `/Applications`, and clear the quarantine attribute, which a
+build that is not notarised needs in order to launch:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Turink Toys.app"
@@ -80,8 +80,9 @@ application in place.
 | `claude.reorder` | Move an added Claude to another place in the list |
 | `claude.quit` | Quit one running Claude and leave the others alone |
 | `claude.remove` | Move a Claude's data folder to the Trash and take it off the list |
-| `mouse.status` | Report whether the mouse wheel direction is reversed |
+| `mouse.status` | Report whether wheel reversal and wheel button capture are on |
 | `mouse.reverse` | Reverse the scroll direction of mouse wheels and leave the trackpad as it is |
+| `mouse.capture` | Hold the wheel button to copy a screenshot of a selected area to the clipboard |
 | `mail.status` | Report whether a mail account is stored, whether it can send, and how far each mailbox has been read |
 | `mail.fetch` | Read the next messages of a mailbox without changing anything on the server |
 | `mail.commit` | Record that the messages a `mail.fetch` returned have been handled |
@@ -215,8 +216,9 @@ offers to open the setting before anything moves. Data folders that still stay
 behind once their application is gone are kept on a pending list, which
 `apps.list` reports as `leftovers` and the window shows above the list;
 `apps.cleanup` finishes them. A folder moved by hand, or one whose application
-is installed again, drops off the list. Builds are signed ad hoc, so macOS may
-need Full Disk Access granted again after an update.
+is installed again, drops off the list. Releases after 0.3.0 are signed with one
+certificate, so macOS keeps Full Disk Access across updates; moving to the first
+of them from 0.3.0 or earlier needs it granted once more.
 
 Items under the home directory move into the Trash with `/usr/bin/trash` and
 back out by their exact path. Applications move through Finder, which raises
@@ -387,10 +389,10 @@ The window has one screen per area rather than one per task:
 | Archive | Drop files to compress them; drop zip files to extract or check them. Checking runs `archive.inspect` and `archive.verify` together |
 | Disk Cleanup | `disk.targets` and `disk.report` as one sized list, `disk.clean` on the selection, and `disk.restore` from the list of recent cleanups |
 | Applications | `apps.list` with icons and search, `apps.uninstall` on the selection, `apps.cleanup` for unfinished removals, and `apps.restore` from the list of recent removals |
-| Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. The lid setting runs under the macOS administrator prompt until switching without the password is allowed, which the card offers the first time and can undo |
+| Power | `power.status` as a summary, with `power.keep-awake` and `power.lid` as two settings. Each is set for up to 24 hours, on a slider in half-hour steps or by typing the time it should end. The lid setting runs under the macOS administrator prompt until switching without the password is allowed, which the card offers the first time and can undo |
 | Images | `images.list` as subfolders and thumbnails beside a large preview, sorted by name, date or kind; `images.count` fills each folder tile with photos from inside it and a count that includes its subfolders; `images.select` and `images.selected` for the items gathered across folders, shown in a strip under the path, with two to four photos compared side by side; `images.copy` and `images.move` to send them on, `images.trash` and `images.restore` behind ⌘⌫ and Undo; `images.default-app` and `images.set-default-app` behind View Options |
 | Claude | `claude.list` as one row each with its state, `claude.create`, `claude.open`, `claude.rename`, `claude.quit` and `claude.remove`. Rows can be dragged into order with `claude.reorder`, below the default one. The email a Claude signs in with is entered here and is not part of any task |
-| More | Small tools as cards, currently `mouse.status` and `mouse.reverse` as one switch. A tool moves to a screen of its own once it grows |
+| More | Small tools as cards, currently `mouse.reverse` and `mouse.capture` as two switches on one card, with `mouse.status` behind both. A tool moves to a screen of its own once it grows |
 
 The tasks themselves stay separate, because that is the contract the command
 line and agents call. A task no screen covers yet also appears under More, below
@@ -509,7 +511,7 @@ Addresses and passwords are kept in one login keychain item, apart from the
 account the mail tasks use, and are deleted once no Claude uses them. No task,
 journal or agent receives an address, a password or a link.
 
-## Mouse wheel reversal
+## Mouse
 
 macOS applies natural scrolling to the trackpad and to every mouse at once.
 `mouse.reverse` flips only scroll events that arrive in notches, which is how a
@@ -518,17 +520,37 @@ through untouched. Every wheel mouse is reversed alike; one already reversed by
 its own software, such as Logi Options+, is reversed twice, so turn one of the
 two off.
 
-The work is done by Turink-Toys Scroll Reverser, a small background
-application in `~/Library/Application Support/turink-toys/helpers/` that runs
-as the launch agent `toys.turink.app.scroll-reverser`. It needs the
-Accessibility permission, granted once under System Settings > Privacy &
-Security > Accessibility. The permission belongs to that helper, so it is
-installed outside the application bundle and replaced only when the helper
-itself changes; upgrading Turink Toys keeps it. After a release that does
-replace the helper, macOS asks again.
+`mouse.capture` starts the macOS area screenshot when the wheel button is held
+still for 0.4 seconds, and the picture goes to the clipboard. A shorter press is
+passed on as the wheel click it is. So is a drag with the button held, and a
+press with a modifier key. It presses the shortcut set for "Copy picture of
+selected area to the clipboard" rather than taking the picture itself, so it
+needs no Screen Recording permission. If that shortcut is turned off in System
+Settings, `mouse.status` says so.
 
-Turning reversal off removes the launch agent. A plain `brew uninstall` leaves
-it running, so turn reversal off first or uninstall with `--zap`.
+Both are done by Turink-Toys Mouse, a small background application in
+`~/Library/Application Support/turink-toys/helpers.noindex/` that runs as the
+launch agent `toys.turink.app.mouse`. It needs one
+permission for both, under System Settings > Privacy & Security > System & App
+Protection Override (Accessibility in earlier versions of macOS).
+
+macOS 27.3 and later do not put the helper in that list by themselves. Press +,
+add Turink-Toys Mouse, and choose Override System Protections; the window has a
+button that shows the helper in Finder, from where it can be dragged into the
+file panel. Choosing individual applications instead leaves the wheel unchanged.
+
+The permission belongs to that helper, so it is installed outside the
+application bundle and replaced only when the helper itself changes. A
+replacement signed with the same certificate keeps the permission. One built
+without a certificate does not, and macOS asks again.
+
+Up to 0.3.0 the wheel was reversed by a helper named Turink-Toys Scroll
+Reverser. It keeps working after an upgrade. The next time either tool is turned
+on or off, Turink-Toys Mouse takes over and the former helper is removed, which
+is when macOS asks for the permission again.
+
+Turning both off removes the launch agent. A plain `brew uninstall` leaves it
+running, so turn them off first or uninstall with `--zap`.
 
 ## Releasing
 
@@ -541,6 +563,11 @@ Pushing a `v*` tag runs the same steps on a macOS runner, publishes the archive
 and rewrites the cask in the tap from `packaging/turink-toys.rb`. The cask is
 generated rather than edited, so its version and checksum cannot drift from the
 release they describe.
+
+The workflow signs with the certificate in the `MAC_SIGNING_P12` secret, the
+`.p12` file in base64, and its password in `MAC_SIGNING_PASSWORD`. In this
+repository a release stops when they are missing, since one signed otherwise
+would lose the permissions people have granted.
 
 Updating the tap needs a `TAP_TOKEN` secret with write access to the tap
 repository. Without it the release still publishes and only the cask step is
@@ -568,6 +595,19 @@ npm run clean           # remove build output and withdraw it from Launch Servic
 data, so installing one quits the other, and installing the release removes the
 development build. It is kept only while agent sessions still use it, and
 `uninstall:dev` removes it afterwards.
+
+macOS ties a granted permission to the certificate a build is signed with. To
+keep permissions from one build to the next, name a properties file in
+`local.properties` at the root, which git ignores, or in the
+`TURINK_TOYS_MAC_SIGNING_PROPERTIES` variable:
+
+```properties
+turinkToys.macSigningProperties=/path/to/signing.properties
+```
+
+That file holds `p12File`, a path relative to itself, and `p12Password`. A
+self-made code signing certificate is enough. Without one the build is signed ad
+hoc and works the same, but every build is asked for its permissions again.
 
 Either install leaves one copy of its
 build on the machine: the previous one is deleted rather than moved to the

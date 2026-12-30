@@ -2,7 +2,13 @@
 # cask so the tap and the release cannot fall out of step.
 #
 # The job runs on macOS because the bundle is assembled from the Electron
-# distribution for this platform and signed ad hoc with the system codesign.
+# distribution for this platform and signed with the system codesign.
+#
+# The certificate is held as the MAC_SIGNING_P12 (base64) and
+# MAC_SIGNING_PASSWORD secrets. The same one has to sign every release, or
+# people must grant the application its permissions again after updating, so in
+# this repository a release without it fails. A fork without the secrets builds
+# with an ad hoc signature.
 #
 # Updating the tap needs a token with write access to the tap repository, held
 # as the TAP_TOKEN secret. Without it the release still publishes and the cask
@@ -45,6 +51,24 @@ jobs:
       - name: Build icons
         run: npx electron scripts/build-icons.js
 
+      - name: Prepare signing certificate
+        env:
+          P12: ${{ secrets.MAC_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ]; then
+            if [ "$GITHUB_REPOSITORY" = "reinlainer/turink-toys" ]; then
+              echo "::error::MAC_SIGNING_P12 and MAC_SIGNING_PASSWORD must be set."
+              exit 1
+            fi
+            exit 0
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$P12" | base64 -D > "$RUNNER_TEMP/signing/certificate.p12"
+          printf 'p12File=certificate.p12\np12Password=%s\n' "$P12_PASSWORD" > "$RUNNER_TEMP/signing/signing.properties"
+          echo "TURINK_TOYS_MAC_SIGNING_PROPERTIES=$RUNNER_TEMP/signing/signing.properties" >> "$GITHUB_ENV"
+
       - name: Build application bundle
         run: npm run bundle:release
 
@@ -69,8 +93,8 @@ jobs:
             ```
 
             Without Homebrew, move the application to `/Applications` and clear
-            the quarantine attribute, which an unsigned build needs in order to
-            launch:
+            the quarantine attribute, which a build that is not notarised needs in
+            order to launch:
 
             ```
             xattr -dr com.apple.quarantine "/Applications/Turink Toys.app"

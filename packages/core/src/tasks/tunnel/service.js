@@ -4,10 +4,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const https = require('https');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { fail } = require('../../kernel/errors');
+const { plist } = require('../../kernel/plist');
 const { isPort } = require('../../kernel/validate');
 
 const exec = promisify(execFile);
@@ -158,28 +158,17 @@ async function awaitStatus(accept, { paths = layout(), timeoutMs = 5000, stepMs 
 // ---------------------------------------------------------------- install
 
 function plistXml(paths = layout()) {
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>${LABEL}</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/zsh</string>
-    <string>${esc(paths.daemon)}</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>KeepAlive</key>
-  <true/>
-</dict>
-</plist>
-`;
+  return plist({
+    Label: LABEL,
+    ProgramArguments: ['/bin/zsh', paths.daemon],
+    RunAtLoad: true,
+    KeepAlive: true,
+  });
 }
 
 function download(url, redirects = 5) {
+  // Loaded here because only an installation downloads anything.
+  const https = require('https');
   return new Promise((resolve, reject) => {
     const request = https
       .get(url, { headers: { 'User-Agent': 'turink-toys' } }, (res) => {

@@ -21,6 +21,8 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const NATIVE = path.join(ROOT, 'packages', 'core', 'native');
 const { BUILD: OUT, HELPERS } = require(path.join(NATIVE, 'helpers.js'));
+const { plist } = require('../packages/core/src/kernel/plist');
+const { withSigning } = require('./signing');
 const ICON = path.join(ROOT, 'packages', 'app', 'assets', 'generated', 'icon.icns');
 // The oldest macOS the Electron runtime starts on. The compiler would otherwise
 // target the version of the machine that builds the release.
@@ -33,7 +35,7 @@ function sourceVersion(source) {
 }
 
 function infoPlist(helper, version) {
-  const entries = {
+  return plist({
     CFBundleExecutable: helper.executable,
     CFBundleIdentifier: helper.identifier,
     CFBundleName: helper.name,
@@ -46,21 +48,10 @@ function infoPlist(helper, version) {
     // the person then has to grant its permission again.
     LSMinimumSystemVersion: '11.0',
     LSBackgroundOnly: true,
-  };
-  const body = Object.entries(entries)
-    .map(([key, value]) => `  <key>${key}</key>\n  ${value === true ? '<true/>' : `<string>${value}</string>`}`)
-    .join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-${body}
-</dict>
-</plist>
-`;
+  });
 }
 
-function build(helper) {
+function build(helper, sign) {
   const source = path.join(NATIVE, helper.source);
   const bundle = path.join(OUT, `${helper.name}.app`);
   const contents = path.join(bundle, 'Contents');
@@ -80,7 +71,7 @@ function build(helper) {
   } else {
     process.stderr.write('icon.icns is missing, so the helper has no icon. Run npm run icons first.\n');
   }
-  execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', bundle], { stdio: 'ignore' });
+  sign(bundle);
   process.stdout.write(`Built ${path.relative(ROOT, bundle)}\n`);
 }
 
@@ -92,7 +83,7 @@ function main() {
   // Output from before the helpers were bundled would otherwise linger.
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
-  for (const helper of HELPERS) build(helper);
+  withSigning((sign) => HELPERS.forEach((helper) => build(helper, sign)));
 }
 
 main();
