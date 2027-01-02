@@ -1,13 +1,13 @@
 {
   "name": "@turink/cli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Command line front end for turink-toys",
   "license": "MIT",
   "bin": {
     "turink-toys": "src/main.js"
   },
   "dependencies": {
-    "@turink/core": "0.4.0"
+    "@turink/core": "0.5.0"
   },
   "files": [
     "src",

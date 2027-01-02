@@ -16,6 +16,10 @@ const fs = require('fs');
 // What is wrong with a mailbox belongs to the account, not to a Claude, so a
 // refused password is tried once however many Claudes share it.
 //
+// A Claude can also ask for a new sign-in while it still holds one, which
+// nothing on disk tells. For that a person has the mailbox looked at from the
+// row, whoever is signed in, and chooses what happens with the mail found.
+//
 // Links and passwords stay in this process and the ones it hands them to. What
 // `snapshot` returns, for the window to show, never holds either.
 
@@ -36,7 +40,7 @@ const FAILURES_TOLD = 3;
 // account, so these wait for the person.
 const LASTING = ['MAIL_LOGIN_FAILED', 'CERTIFICATE', 'SECURITY_MISMATCH'];
 
-function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => Date.now() }) {
+function create({ core, onChange, onNotice, openLink = () => {}, idleSeconds = () => 0, now = () => Date.now() }) {
   const { store, windows, accounts, login, server } = core.claude;
   const { client } = core.mail;
 
@@ -53,7 +57,7 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
   const marks = new Map(); // Claude id -> what is known about it beyond the list
   const boxes = new Map(); // account id -> how looking into its mailbox goes
   const followed = new Set(); // files whose changes are listened to
-  const sent = new Set(); // hashes of the links already handed over
+  const sent = new Set(); // hashes of the links handed over, or kept for a person to use
 
   function mark(id) {
     if (!marks.has(id)) {
@@ -67,6 +71,7 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
         held: null, // the mail macOS did not let through
         problem: null, // with signing in
         openProblem: null,
+        lookup: null, // the look into its mailbox a person asked for
       });
     }
     return marks.get(id);
@@ -98,6 +103,7 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
     for (const id of [...marks.keys()]) {
       if (!list.some((item) => item.id === id) && !live.others.some((item) => item.folder === id)) {
         settle(marks.get(id));
+        endLookup(marks.get(id));
         marks.delete(id);
       }
     }
@@ -137,6 +143,8 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
       settle(state);
       Object.assign(state, { since: null, held: null, problem: null });
     }
+    // One that waits is looked after without being asked.
+    if (!running || waiting) endLookup(state);
     if (waiting && front && !state.front) state.frontAt = now();
     state.front = front;
   }
@@ -177,10 +185,15 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
       installed: Boolean(listing.app),
       damaged,
       claudes: [
-        ...list.map(({ id, name }) => ({ id, name, isDefault: id === store.DEFAULT_ID, email: accountOf(id)?.user || null, state: stateOf(id), problem: problemOf(id) })),
+        ...list.map(({ id, name }) => ({ id, name, isDefault: id === store.DEFAULT_ID, email: accountOf(id)?.user || null, state: stateOf(id), problem: problemOf(id), lookup: lookupOf(id) })),
         ...live.others.map(({ folder }) => ({ id: folder, name: folder.split('/').pop(), elsewhere: true, email: null, state: 'running', problem: marks.get(folder)?.openProblem || null })),
       ],
     };
+  }
+
+  function lookupOf(id) {
+    const { step, received = null, code = null, problem = null } = mark(id).lookup || {};
+    return step ? { step, received, code, problem } : null;
   }
 
   function tell(id, code) {
@@ -191,11 +204,15 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
 
   // The Claude mail for an account is meant for: of those that wait on it, the
   // one that was in front last. A mail can only be for one that already waited
-  // when it arrived.
+  // when it arrived. None when a person has since asked to see that mail for
+  // another Claude.
   function targetOf(account, found = null) {
     const links = accounts.links();
     const waiting = list.map(({ id }) => id).filter((id) => links[id] === account && isWaiting(id) && (!found || isNew(mark(id), found)));
-    return waiting.reduce((best, id) => (best === null || mark(id).frontAt > mark(best).frontAt ? id : best), null);
+    if (waiting.length === 0) return null;
+    const last = waiting.reduce((best, id) => (mark(id).frontAt > mark(best).frontAt ? id : best));
+    const asked = list.some(({ id }) => links[id] === account && mark(id).lookup?.step === 'looking' && mark(id).lookup.since >= mark(last).frontAt);
+    return asked ? null : last;
   }
 
   function isWanted(account) {
@@ -330,6 +347,110 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
     state.problem = 'NOT_SIGNED_IN';
     publish();
     tell(id, 'NOT_SIGNED_IN');
+  }
+
+  // ---------------------------------------------------------------- asked for
+
+  // Looks for a sign-in mail of the last ten minutes, read or not, and keeps
+  // looking until one comes. The steps are looking, then link or code, and for a
+  // link sending and sent; none when no mail came, and problem.
+  async function checkMail(id) {
+    const state = mark(id);
+    endLookup(state);
+    if (stateOf(id) === 'running' && accountOf(id)) {
+      state.lookup = { step: 'looking', since: now(), failures: 0, other: false, timer: null };
+      publish();
+      await seek(id, state, state.lookup);
+    } else publish();
+  }
+
+  async function seek(id, state, lookup) {
+    const show = (step, more) => {
+      Object.assign(lookup, { step, ...more });
+      publish();
+    };
+    const again = () => {
+      lookup.timer = setTimeout(() => seek(id, state, lookup), LOOK_MS);
+    };
+    const account = accountOf(id);
+    let found = null;
+    let code = null;
+    try {
+      if (account) found = await inTime(login.check(account, { now: now(), timeout: CONNECT_MS, deadline: CHECK_MS, read: true }));
+    } catch (err) {
+      code = reason(err);
+    }
+    if (stopped || state.lookup !== lookup) return;
+    // The address was taken off this Claude meanwhile.
+    if (!account) return stopMail(id);
+    if (code) {
+      lookup.failures += 1;
+      if (LASTING.includes(code) || lookup.failures >= FAILURES_TOLD) show('problem', { problem: code });
+      else again();
+      return;
+    }
+    lookup.failures = 0;
+    lookup.other ||= Boolean(found.other);
+    // A link already used is no news, and one for a Claude that waits and was in
+    // front since is left to it.
+    const link = found.mail && !sent.has(hashOf(found.mail.link)) && !targetOf(account.id, found.mail) ? found.mail.link : null;
+    if (found.code || link) {
+      const { received } = found.code || found.mail;
+      if (!found.code) {
+        lookup.link = link;
+        sent.add(hashOf(link));
+      }
+      lookup.timer = setTimeout(() => stopMail(id), Math.max(0, received + login.VALID_MS - now()));
+      show(found.code ? 'code' : 'link', { received, code: found.code?.code || null });
+    } else if (now() - lookup.since < FRONT_MS) again();
+    else show(lookup.other ? 'problem' : 'none', { problem: lookup.other ? 'OTHER_ADDRESS' : null });
+  }
+
+  // Hands the link that was found to that Claude and shows it, or opens it in
+  // the browser. Whether the Claude took it cannot be told from outside while it
+  // still holds its earlier sign-in, so the row only says that it was sent.
+  async function useMail(id, where) {
+    const state = mark(id);
+    const { lookup } = state;
+    if (!lookup?.link || !['link', 'sent'].includes(lookup.step)) return;
+    clearTimeout(lookup.timer);
+    if (where === 'browser') {
+      lookup.used = true;
+      openLink(lookup.link);
+      return stopMail(id);
+    }
+    lookup.step = 'sending';
+    publish();
+    let result;
+    try {
+      ({ result } = await windows.signIn(id, lookup.link));
+      // macOS has only just asked the person, and nothing was sent yet.
+      if (result === 'allowed') ({ result } = await windows.signIn(id, lookup.link));
+    } catch {
+      result = 'error'; // It may have taken the link and been slow to say so.
+    }
+    if (stopped || state.lookup !== lookup) return;
+    if (result === 'denied') {
+      sent.delete(hashOf(lookup.link));
+      Object.assign(lookup, { step: 'problem', problem: 'NOT_ALLOWED', link: null });
+      return publish();
+    }
+    Object.assign(lookup, { step: 'sent', used: true, timer: setTimeout(() => stopMail(id), CONFIRM_MS) });
+    await bring(id);
+  }
+
+  function stopMail(id) {
+    endLookup(mark(id));
+    publish();
+  }
+
+  // A link nobody used can be found again.
+  function endLookup(state) {
+    const { lookup } = state;
+    if (!lookup) return;
+    clearTimeout(lookup.timer);
+    if (lookup.link && !lookup.used && lookup.step !== 'sending') sent.delete(hashOf(lookup.link));
+    state.lookup = null;
   }
 
   function reason(err) {
@@ -498,10 +619,13 @@ function create({ core, onChange, onNotice, idleSeconds = () => 0, now = () => D
     stopped = true;
     for (const file of followed) fs.unwatchFile(file);
     clearTimeout(timer);
-    for (const state of marks.values()) settle(state);
+    for (const state of marks.values()) {
+      settle(state);
+      endLookup(state);
+    }
   }
 
-  return { start, stop, update, refresh, snapshot, open, openAll, retry, save, cancelSave, suggest, probe: (host) => server.probe(String(host ?? '').trim()) };
+  return { start, stop, update, refresh, snapshot, open, openAll, retry, checkMail, useMail, stopMail, save, cancelSave, suggest, probe: (host) => server.probe(String(host ?? '').trim()) };
 }
 
 module.exports = { create };

@@ -40,10 +40,10 @@ function mail(uid, minutesAgo, { from = 'Claude <no-reply@mail.anthropic.com>', 
   };
 }
 
-async function check(messages) {
+async function check(messages, options = {}) {
   const imap = await fakeServer({ messages });
   try {
-    return { ...(await login.check(account(imap.port), { now: NOW, timeout: 5000 })), commands: imap.commands };
+    return { ...(await login.check(account(imap.port), { now: NOW, timeout: 5000, ...options })), commands: imap.commands };
   } finally {
     imap.close();
   }
@@ -96,6 +96,20 @@ test('of the unread mails from the last ten minutes the newest with a link is gi
   assert.equal((await check(mails)).mail.uid, 3);
   assert.equal((await check(mails.slice(0, 2))).mail.uid, 2);
   assert.equal((await check(mails.slice(0, 1))).mail, null);
+});
+
+test('a mail that was read counts when every one is asked for, and stays as it was', async () => {
+  const { mail: found, commands } = await check([mail(1, 3, { body: LINK }), mail(2, 1, { body: LINK, seen: true })], { read: true });
+  assert.equal(found.uid, 2);
+  assertReadOnly(commands);
+});
+
+test('six digits on a line of their own are a code, unless a newer mail has a link', async () => {
+  const html = { html: true, body: '<h1>Sign in</h1><p>Enter this code:</p><p><b>482913</b></p><p>548 Market St, PMB 90375, San Francisco, CA 94104</p>' };
+  assert.deepEqual((await check([mail(1, 1, html)])).code, { uid: 1, received: NOW - 60000, code: '482913' });
+  assert.equal((await check([mail(1, 1, { body: 'Your order 482913 is on its way.' })])).code, null);
+  const older = await check([mail(1, 2, html), mail(2, 1, { body: LINK })]);
+  assert.deepEqual([older.mail.uid, older.code], [2, null]);
 });
 
 test('a link for an account of someone else is passed over', async () => {

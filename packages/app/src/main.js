@@ -956,6 +956,7 @@ app.on('will-quit', () => clipboardWatch.stop());
 const claudes = createClaudes({
   core,
   idleSeconds: () => powerMonitor.getSystemIdleTime(),
+  openLink: (link) => shell.openExternal(link),
   onChange: (snapshot) => send('claude:changed', snapshot),
   onNotice({ id, name, code }) {
     const { signedIn, problems } = buildUiStrings().claude;
@@ -984,6 +985,9 @@ for (const [channel, answer] of Object.entries({
   'claude:open': (id) => claudes.open(id),
   'claude:openAll': () => claudes.openAll(),
   'claude:retry': (id) => claudes.retry(id),
+  'claude:checkMail': (id) => claudes.checkMail(id),
+  'claude:useMail': ({ id, where }) => claudes.useMail(id, where),
+  'claude:stopMail': (id) => claudes.stopMail(id),
   'claude:save': (form) => claudes.save(form),
   'claude:cancelSave': () => claudes.cancelSave(),
   'claude:suggest': (email) => claudes.suggest(email),

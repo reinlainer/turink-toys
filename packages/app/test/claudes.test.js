@@ -27,6 +27,7 @@ let looks; // the addresses looked in
 let sent; // [target, link] handed to a Claude
 let answer; // what the Claude's helper says to a link
 let notices;
+let opened; // links opened in the browser
 let idle;
 let claudes;
 
@@ -45,6 +46,7 @@ beforeEach((t) => {
   sent = [];
   answer = { result: 'sent' };
   notices = [];
+  opened = [];
   idle = 0;
   windows.call = async (args, input) => {
     if (args[0] === 'list') return listing();
@@ -69,7 +71,7 @@ beforeEach((t) => {
     return found;
   };
   core.mail.client.verify = async () => {};
-  claudes = create({ core, onChange: () => {}, onNotice: (notice) => notices.push([notice.id, notice.code]), idleSeconds: () => idle });
+  claudes = create({ core, onChange: () => {}, onNotice: (notice) => notices.push([notice.id, notice.code]), openLink: (link) => opened.push(link), idleSeconds: () => idle });
 });
 
 afterEach(() => claudes.stop());
@@ -627,4 +629,132 @@ test('all that are off start with one call', async () => {
   assert.deepEqual(claudes.snapshot().claudes.map((item) => item.state), ['starting', 'starting']);
   await all;
   assert.deepEqual(Object.keys(processes).sort(), [id, 'default'].sort());
+});
+
+// One that holds a sign-in and runs, as when Claude asks to sign in once more.
+async function running(name = 'Work') {
+  const { id } = await add(name);
+  await signIn(id);
+  assert.equal(row(id).state, 'running');
+  return id;
+}
+
+test('the mail of a Claude that is signed in is looked for when asked, and its link goes to that Claude', async () => {
+  claudes.start();
+  claudes.update(listing());
+  const id = await running();
+  mailbox[EMAIL] = { mail: null, uidNext: 1 };
+  looks = [];
+  await pass(30 * SECOND);
+  assert.deepEqual(looks, [], 'nobody asked');
+  claudes.checkMail(id);
+  await settle();
+  assert.equal(row(id).lookup.step, 'looking');
+  mailbox[EMAIL] = mail(5, now() + 5 * SECOND);
+  await pass(10 * SECOND);
+  assert.equal(row(id).lookup.step, 'link');
+  assert.deepEqual(sent, [], 'it was sent without being asked');
+  await pass(30 * SECOND);
+  assert.equal(looks.length, 2, 'the mailbox is left alone once the mail is there');
+  await claudes.useMail(id, 'claude');
+  assert.deepEqual(sent.map(([to, link]) => [to, link]), [[id, 'https://claude.ai/magic-link#n:5']]);
+  assert.equal(row(id).lookup.step, 'sent');
+  assert.equal(processes[id].front, true, 'it is not shown');
+  assert.ok(!JSON.stringify([claudes.snapshot(), notices]).includes('magic-link'), 'the link left by another way');
+  await pass(60 * SECOND);
+  assert.equal(row(id).lookup, null);
+  assert.equal(row(id).state, 'running');
+});
+
+test('a mail looked for can be opened in the browser, and a used one is not offered again', async () => {
+  claudes.start();
+  claudes.update(listing());
+  const id = await running();
+  mailbox[EMAIL] = mail(5);
+  await claudes.checkMail(id);
+  await claudes.useMail(id, 'browser');
+  assert.deepEqual([opened, sent, row(id).lookup], [['https://claude.ai/magic-link#n:5'], [], null]);
+  await claudes.checkMail(id);
+  assert.equal(row(id).lookup.step, 'looking');
+  mailbox[EMAIL] = mail(6);
+  await pass(10 * SECOND);
+  assert.equal(row(id).lookup.step, 'link');
+  claudes.stopMail(id);
+  await claudes.checkMail(id);
+  assert.equal(row(id).lookup.step, 'link', 'one that was not used is lost');
+  await pass(10 * MINUTE);
+  assert.equal(row(id).lookup, null, 'a link that no longer works is still offered');
+});
+
+test('a code in a mail is shown', async () => {
+  claudes.start();
+  claudes.update(listing());
+  const id = await running();
+  mailbox[EMAIL] = { mail: null, code: { uid: 3, received: now(), code: '123456' }, uidNext: 4 };
+  await claudes.checkMail(id);
+  assert.deepEqual(row(id).lookup, { step: 'code', received: now(), code: '123456', problem: null });
+});
+
+test('a look that finds no mail or cannot read the mailbox says so and ends', async () => {
+  claudes.start();
+  claudes.update(listing());
+  const id = await running();
+  await claudes.checkMail(id);
+  await pass(11 * MINUTE);
+  assert.equal(row(id).lookup.step, 'none');
+  const ended = looks.length;
+  await pass(MINUTE);
+  assert.equal(looks.length, ended);
+  mailbox[EMAIL] = Object.assign(new Error('no'), { code: 'MAIL_LOGIN_FAILED' });
+  await claudes.checkMail(id);
+  assert.deepEqual([row(id).lookup.step, row(id).lookup.problem], ['problem', 'MAIL_LOGIN_FAILED']);
+  mailbox[EMAIL] = Object.assign(new Error('no'), { code: 'MAIL_CONNECT_FAILED' });
+  await claudes.checkMail(id);
+  assert.equal(row(id).lookup.step, 'looking');
+  await pass(20 * SECOND);
+  assert.deepEqual([row(id).lookup.step, row(id).lookup.problem], ['problem', 'MAIL_CONNECT_FAILED']);
+  assert.deepEqual(notices, []);
+  delete processes[id];
+  claudes.update(listing());
+  assert.equal(row(id).lookup, null);
+});
+
+test('a link macOS held back is offered again', async () => {
+  claudes.start();
+  claudes.update(listing());
+  const id = await running();
+  mailbox[EMAIL] = mail(5);
+  answer = { result: 'denied' };
+  await claudes.checkMail(id);
+  await claudes.useMail(id, 'claude');
+  assert.deepEqual([row(id).lookup.step, row(id).lookup.problem], ['problem', 'NOT_ALLOWED']);
+  answer = { result: 'sent' };
+  await claudes.checkMail(id);
+  await claudes.useMail(id, 'claude');
+  assert.equal(row(id).lookup.step, 'sent');
+});
+
+test('of one that waits and one looked for on the same address, the later one gets the mail', async () => {
+  claudes.start();
+  claudes.update(listing());
+  const held = await running('Held');
+  const { id: waits } = await add('Waits', EMAIL, WHERE);
+  await pass(5 * SECOND);
+  await goTo(held);
+  await pass(5 * SECOND);
+  claudes.checkMail(held);
+  await settle();
+  mailbox[EMAIL] = mail(5, now() + SECOND);
+  await pass(20 * SECOND);
+  assert.deepEqual([row(held).lookup.step, sent], ['link', []]);
+  claudes.stopMail(held);
+  mailbox[EMAIL] = { mail: null, uidNext: 6 };
+  claudes.checkMail(held);
+  await settle();
+  await pass(SECOND);
+  await goTo(waits);
+  mailbox[EMAIL] = mail(6, now() + SECOND);
+  await pass(20 * SECOND);
+  assert.deepEqual(sent.map(([to]) => to), [waits]);
+  assert.equal(row(held).lookup.step, 'looking');
 });

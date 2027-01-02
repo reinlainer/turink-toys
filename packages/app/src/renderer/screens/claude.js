@@ -103,21 +103,60 @@
         return { label, run: () => api.openClaude(item.id) };
       }
 
-      // The line that says how the Claude is, and the link that helps with it.
+      // The line that says how the Claude is, and the links that help with it.
       function note(item) {
-        if (item.problem) {
-          const help = {
-            edit: [t().editShort, () => edit(item, FIELD[item.problem] || 'server')],
-            retry: [t().retry, () => api.retryClaude(item.id)],
-            settings: [t().openSettings, () => api.openSettings('automation')],
-          }[HELP[item.problem]];
-          return { kind: 'problem', text: t().problems[item.problem], help };
-        }
+        if (item.problem) return trouble(item, item.problem, () => api.retryClaude(item.id));
+        if (item.lookup) return lookup(item);
         if (item.state === 'waiting') {
-          return item.email ? { kind: 'waiting', text: t().askInClaude } : { kind: 'waiting', text: t().noEmail, help: [t().addEmail, () => edit(item, 'email')] };
+          return item.email ? { kind: 'waiting', text: t().askInClaude } : { kind: 'waiting', text: t().noEmail, help: [[t().addEmail, () => edit(item, 'email')]] };
         }
-        const text = item.elsewhere ? t().elsewhere : t().states[item.state];
-        return { kind: item.state, text };
+        if (item.elsewhere) return { kind: 'running', text: t().elsewhere };
+        // A Claude can ask for a sign-in again while it runs, so its mail can
+        // always be looked for.
+        const help = item.state === 'running' ? [[t().checkMail, () => (item.email ? api.checkClaudeMail(item.id) : edit(item, 'email'))]] : [];
+        return { kind: item.state, text: t().states[item.state], help };
+      }
+
+      function trouble(item, code, retry) {
+        const help = {
+          edit: [t().editShort, () => edit(item, FIELD[code] || 'server', code)],
+          retry: [t().retry, retry],
+          settings: [t().openSettings, () => api.openSettings('automation')],
+        }[HELP[code]];
+        return { kind: 'problem', text: t().problems[code], help: help ? [help] : [] };
+      }
+
+      // How the look for a sign-in mail goes, and what can be done with the mail.
+      function lookup(item) {
+        const { step, received, code, problem } = item.lookup;
+        const again = () => api.checkClaudeMail(item.id);
+        const inBrowser = [t().mailInBrowser, () => api.useClaudeMail(item.id, 'browser')];
+        const time = new Date(received).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        switch (step) {
+          case 'looking':
+            return { kind: 'busy', text: t().mailLooking, help: [[s().cancel, () => api.stopClaudeMail(item.id)]] };
+          case 'link':
+            return { kind: 'mail', text: format(t().mailLink, { time }), help: [[t().mailSignIn, () => api.useClaudeMail(item.id, 'claude')], inBrowser] };
+          case 'code':
+            return { kind: 'mail', text: format(t().mailCode, { code, time }), help: [[t().mailCopy, () => copy(code)]] };
+          case 'sending':
+            return { kind: 'busy', text: t().mailSending };
+          case 'sent':
+            return { kind: 'running', text: t().mailSent, help: [inBrowser] };
+          case 'none':
+            return { kind: 'off', text: t().mailNone, help: [[t().mailAgain, again]] };
+          default: {
+            const said = trouble(item, problem, again);
+            // Back from the settings, the mail is there to be used again.
+            if (HELP[problem] === 'settings') said.help[0][1] = () => api.openSettings('automation').then(again);
+            return said;
+          }
+        }
+      }
+
+      async function copy(code) {
+        await navigator.clipboard.writeText(code);
+        ctx.toast(t().mailCopied, 'done');
       }
 
       // What tells one row from the next at a glance: the number a name ends
@@ -137,16 +176,16 @@
           email.title = item.email;
           text.appendChild(email);
         }
-        const { kind, text: said, help } = note(item);
+        const { kind, text: said, help = [] } = note(item);
         const line = el('div', `claude-note ${kind}`);
         const words = el('span', 'claude-said', said);
         words.title = said;
-        line.append(el('span', kind === 'starting' || kind === 'signing' ? 'spinner' : 'status-dot'), words);
-        if (help) {
-          const link = button('text-button', help[0], help[1]);
-          link.dataset.key = `help:${item.id}`;
+        line.append(el('span', ['starting', 'signing', 'busy'].includes(kind) ? 'spinner' : 'status-dot'), words);
+        help.forEach(([label, run], i) => {
+          const link = button('text-button', label, run);
+          link.dataset.key = `help${i}:${item.id}`;
           line.appendChild(link);
-        }
+        });
         text.appendChild(line);
 
         const action = mainAction(item);
@@ -300,8 +339,8 @@
         return `Claude ${n}`;
       }
 
-      async function edit(item, start = 'name') {
-        const form = createForm(item);
+      async function edit(item, start = 'name', problem = item?.problem) {
+        const form = createForm(item, problem);
         const closed = ctx.sheet.open({ title: item ? t().editTitle : t().addTitle, body: form.node, accept: item ? s().mcp.mailSave : t().addOk, submit: form.submit });
         form.begin(start);
         if (!(await closed)) form.cancel();
@@ -313,7 +352,7 @@
       // The name, and below it the address with only what the app cannot find out
       // by itself: a known service or an address on a domain already in use needs
       // no server, and any other only the server's name.
-      function createForm(item) {
+      function createForm(item, problem) {
         const node = el('div', 'claude-form');
         const inputs = {};
         let settled = null; // the address the fields below were last filled in for
@@ -391,7 +430,7 @@
           settled = typed;
           const suggestion = typed ? await api.suggestMailServer(typed) : null;
           if (settled !== typed) return;
-          const stored = suggestion?.stored && item?.problem !== 'MAIL_LOGIN_FAILED';
+          const stored = suggestion?.stored && problem !== 'MAIL_LOGIN_FAILED';
           inputs.password.placeholder = stored ? t().passwordStored : '';
           appPassword.hidden = !suggestion?.server || suggestion.stored || suggestion.security === 'none';
           if (suggestion?.server) {
@@ -518,7 +557,7 @@
             inputs[key === 'server' ? 'name' : key].select();
             await fill();
             if (key === 'server') arrange('exact');
-            if (item?.problem && HELP[item.problem] === 'edit') complain({ field: FIELD[item.problem] || 'server', code: item.problem });
+            if (HELP[problem] === 'edit') complain({ field: FIELD[problem] || 'server', code: problem });
           },
         };
       }

@@ -2,17 +2,17 @@
 
 const client = require('../mail/client');
 
-// Finds Claude's sign-in link in one mailbox. The mailbox is opened with
+// Finds Claude's sign-in link, or a sign-in code, in one mailbox. The mailbox is opened with
 // EXAMINE and read with BODY.PEEK, so nothing is marked as read.
 //
 // The mail comes from an address under mail.anthropic.com that changes with
 // every mail, its subject follows the person's language, and its button leads
 // to https://claude.ai/magic-link#<a>:<b>. Claude sends other mail from the same
 // domain, such as the notice about a new device, so only that link makes a mail
-// a sign-in mail.
+// a sign-in mail. A mail without one that has six digits on a line of their own
+// carries a code for a person to type.
 //
-// The link goes to the Claude it signs in and nowhere else. This module logs
-// nothing and its errors never carry text from a message.
+// This module logs nothing and its errors never carry text from a message.
 
 // A link stops working ten minutes after it was mailed.
 const VALID_MS = 10 * 60 * 1000;
@@ -62,6 +62,14 @@ function isForAnother(link, user) {
   return /^[^\s@\ufffd]+@[^\s@\ufffd]+$/.test(address) && plain(address) !== plain(user);
 }
 
+const CODE_PATTERN = /^[ \t]*(\d{6})[ \t]*$/m;
+
+function codeIn({ text, html }) {
+  const { convert } = require('html-to-text');
+  const shown = html ? convert(html, { wordwrap: false }) : String(text || '');
+  return CODE_PATTERN.exec(shown)?.[1] || null;
+}
+
 function addressesIn(html) {
   const { convert } = require('html-to-text');
   const found = [];
@@ -82,43 +90,53 @@ function parse(source) {
   return simpleParser(source, { skipImageLinks: true, skipHtmlToText: true, skipTextToHtml: true, skipTextLinks: true });
 }
 
-// Unread mail recent enough for its link to work. Searching goes by whole days
+// Mail recent enough for its link to work, unread unless `read` asks for every
+// one. Searching goes by whole days
 // in the server's own time zone, so it starts a day early and the exact arrival
 // time decides.
-async function recentUnread(imap, now) {
-  const uids = (await imap.search({ seen: false, since: new Date(now - DAY_MS) }, { uid: true })) || [];
+async function recent(imap, now, read) {
+  const since = new Date(now - DAY_MS);
+  const uids = (await imap.search(read ? { since } : { seen: false, since }, { uid: true })) || [];
   const newest = uids.sort((a, b) => b - a).slice(0, NEWEST);
-  const recent = [];
-  if (newest.length === 0) return recent;
+  const found = [];
+  if (newest.length === 0) return found;
   for await (const item of imap.fetch(newest.join(','), { uid: true, internalDate: true, size: true, headers: ['from'] }, { uid: true })) {
     const received = new Date(item.internalDate).getTime();
-    if (received >= now - VALID_MS && item.size <= MAX_BYTES) recent.push({ uid: item.uid, received, headers: item.headers });
+    if (received >= now - VALID_MS && item.size <= MAX_BYTES) found.push({ uid: item.uid, received, headers: item.headers });
   }
-  return recent.sort((a, b) => b.received - a.received || b.uid - a.uid);
+  return found.sort((a, b) => b.received - a.received || b.uid - a.uid);
 }
 
-// { mail, other, uidNext }: the newest sign-in mail as { uid, received, link }, or
-// null; when one for another address was passed over, the time it arrived; and
+// { mail, code, other, uidNext }: the newest sign-in mail as { uid, received, link },
+// or null; the newest mail with a code as { uid, received, code } when it is
+// newer than that, or null; when one for another address was passed over, the time it arrived; and
 // the number the next mail to arrive will get at the least.
-async function check(account, { now = Date.now(), ...options } = {}) {
+async function check(account, { now = Date.now(), read = false, ...options } = {}) {
   const imap = await client.open(account, options);
   try {
     const lock = await imap.getMailboxLock('INBOX', { readOnly: true });
     try {
       const { uidNext } = imap.mailbox;
-      let read = 0;
+      let opened = 0;
       let other = null;
-      for (const { uid, received, headers } of await recentUnread(imap, now)) {
+      let code = null;
+      for (const { uid, received, headers } of await recent(imap, now, read)) {
         const from = (await parse(headers)).from?.value?.[0]?.address || '';
         if (!isClaudeHost(from.split('@').pop())) continue;
-        if (++read > MAX_MESSAGES) break;
+        if (++opened > MAX_MESSAGES) break;
         const whole = await imap.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
-        const link = whole && whole.source ? linkIn(await parse(whole.source)) : null;
-        if (!link) continue;
-        if (!isForAnother(link, account.user)) return { mail: { uid, received, link }, other, uidNext };
+        if (!whole?.source) continue;
+        const message = await parse(whole.source);
+        const link = linkIn(message);
+        if (!link) {
+          const digits = code ? null : codeIn(message);
+          if (digits) code = { uid, received, code: digits };
+          continue;
+        }
+        if (!isForAnother(link, account.user)) return { mail: { uid, received, link }, code, other, uidNext };
         other ??= received;
       }
-      return { mail: null, other, uidNext };
+      return { mail: null, code, other, uidNext };
     } finally {
       lock.release();
     }

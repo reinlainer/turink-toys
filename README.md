@@ -507,9 +507,16 @@ a Claude that still has nobody signed in, and only from a mail that arrived
 after it began waiting. macOS asks once whether Turink Toys may control Claude,
 which is how one process among several is addressed.
 
+Claude can also ask for a new sign-in while it runs signed in, for example in a
+Remote Control session. Check Sign-in Mail in its row then looks for a mail of
+the last ten minutes, read or not, every ten seconds until one arrives or ten
+minutes pass. Sign In hands its link to that Claude, which keeps running, and
+Open in Browser opens it there instead. A mail with a six-digit code shows the
+code. Nothing is sent before one of them is chosen.
+
 Addresses and passwords are kept in one login keychain item, apart from the
 account the mail tasks use, and are deleted once no Claude uses them. No task,
-journal or agent receives an address, a password or a link.
+journal or agent receives an address, a password, a link or a code.
 
 ## Mouse
 
